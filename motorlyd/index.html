@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Motorlyd fra video</title>
+<meta name="claude:search" content="Prøveverktøy som lager motorlyd til et spill fra en ekte video. Du merker tomgang, drag, turtallssperre, giring og slipp av gassen på en tidslinje, og hører motoren satt sammen av opptaket. Svart panel med fargede deler og en rød linje med gass og dyno.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+body{color-scheme:dark;--ink:#f2efe7;--dim:#b5b0a6;--line:#45423f;--card:#242322;margin:0;background:#121212;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;padding-bottom:130px;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.1;margin:0}h1{font-size:32px}h2{font-size:25px;margin-bottom:6px}h3{font-size:19px}p{margin:4px 0 12px;max-width:70ch}
+.w{max-width:1240px;margin:auto;padding:0 16px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dim{color:var(--dim)}header{padding:16px 0 10px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+button,.file{font:inherit;font-weight:500;color:inherit;min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:6px;background:var(--card);cursor:pointer}button{white-space:nowrap}.ways button{white-space:normal}.part .row button:first-child{flex:1 0 100%}button:hover,.file:hover{border-color:#fff}button:disabled{opacity:.4;cursor:default}button[aria-pressed=true],.main{background:#c8102e;border-color:#c8102e;color:#fff}
+:focus-visible,.file:focus-within{outline:3px solid #4aa3ff;outline-offset:2px}.file{display:inline-flex;align-items:center}.file input{position:absolute;opacity:0;width:1px;height:1px}input[type=range]{width:100%;height:32px;margin:0;accent-color:#ff3046}
+#drop{border:2px dashed var(--line);border-radius:8px;padding:28px 20px;margin:8px 0}#drop.over{border-color:#ff3046}
+.work{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:start}video{width:100%;max-height:220px;background:#000;border-radius:6px;display:block}canvas{display:block;width:100%;height:220px;border-radius:6px;cursor:crosshair;touch-action:none}
+.parts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0}.part{border:2px solid var(--line);border-top:8px solid var(--c);border-radius:6px;padding:10px 12px;background:var(--card);display:flex;flex-direction:column;gap:6px}.part.on{border-color:var(--c)}.part.now{background:#3a3633}.part p{margin:0;font-size:15px;color:var(--dim);flex:1}.part b{font-size:15px;font-weight:600}.part button{padding:6px 10px}.part .row button{flex:1}
+.ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.ways button{text-align:left;padding:12px 16px}.ways b{display:block;font-size:18px}.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 26px;margin-top:16px}label.s span{display:flex;justify-content:space-between}section{padding:22px 0 4px}
+.bar{position:fixed;inset:auto 0 0;background:#8f0b20;padding:8px 0 10px;z-index:4;--card:#a5142b;--line:#d8788a}.bar .w{display:grid;grid-template-columns:auto auto 110px minmax(0,1fr) auto;gap:8px 16px;align-items:center}#stop{background:#121212;border-color:#121212;min-height:56px;font-weight:700}#gas{background:#fff;color:#8f0b20;font-weight:700;font-size:19px;min-height:56px;touch-action:none;user-select:none}#gas.down{background:#ffc9d1}.bar button[aria-pressed=true]{background:#fff;color:#8f0b20;border-color:#fff}#rpm{font:700 26px/1 "Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}#rpm small{display:block;font:500 14px Barlow,sans-serif;margin-top:3px}.bar input{accent-color:#fff}
+[hidden]{display:none!important}#lf{flex-wrap:nowrap;margin:6px 0 10px}#link{flex:1;font:inherit;font-size:18px;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:6px;min-height:52px;padding:8px 14px}#lf button{min-height:52px}#rec:not([hidden]){display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:20px;margin:10px 0 18px;align-items:start}#yt iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:6px;display:block;background:#000}#rec a{text-decoration:none}#lv{height:10px;background:var(--card);border-radius:5px;margin-top:14px;overflow:hidden}#lv i{display:block;height:100%;width:0;background:#5fd38a}#rec.none{grid-template-columns:minmax(0,1fr)!important}#say{font-size:17px;font-weight:600;color:#ff8a95;min-height:24px;margin:6px 0}
+@media(max-width:900px){#rec:not([hidden]){grid-template-columns:minmax(0,1fr)}.parts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.work,.ways,.two{grid-template-columns:minmax(0,1fr)}.bar .w{grid-template-columns:auto 1fr 90px}.bar .h,.bar .m{grid-column:1/-1}body{padding-bottom:230px}}
+</style></head><body><div class="w">
+<header><h1>Motorlyd fra video</h1><div class="row"><label class="file main">Legg inn video eller lyd<input type="file" id="file" accept="audio/*,video/*"></label><button id="demo">Prøv med et eksempel</button></div></header>
+<div id="say" role="status"></div>
+<div class="row" id="lf"><input type="text" id="link" inputmode="url" autocomplete="off" aria-label="Lenke til video" placeholder="Lim inn en YouTube-lenke her"><button class="main" id="lg">Hent video</button></div>
+<div id="rec" hidden><div id="yt"></div><div><h2 id="rh"></h2><p id="rt"></p><div class="row"><button class="main" id="rb"></button><a class="file" id="ro" target="_blank" rel="noopener">Åpne videoen</a><button id="rx">Lukk</button></div><div id="lv"><i></i></div></div></div>
+<div id="drop"><h2 id="dh">Legg inn en video av en ekte bil</h2><p>Best er en video der bilen står på tomgang, drar fra lave turtall til sperra, girer og slipper gassen. Verktøyet gjetter hva som er hva, du retter det som ble feil, og hele motoren lages av det opptaket.</p><p><b>Dette går:</b> YouTube-lenker, og MP4, MOV, MKV, WEBM, MP3, WAV og M4A fra PC-en din, også store skjermopptak. Lim inn en lenke over, legg inn en fil med knappen øverst, eller dra filen hit. Filen blir på PC-en din.</p><p class="dim">Verktøyet finner ikke på lyd. Mangler en del, sier det fra.</p></div>
+<div id="work" hidden>
+<div class="row" style="margin:0 0 10px"><button id="undo">Angre</button><button id="redo">Gjør om</button><button id="guess">Gjett på nytt</button><button id="clear">Fjern alle merker</button></div>
+<div class="work"><div><video id="vid" playsinline></video><div class="row" style="margin-top:8px"><button id="play">Spill av</button><button id="in">Start her</button><button id="ut">Slutt her</button></div></div>
+<div><canvas id="tl" role="img" aria-label="Tidslinje for opptaket. Bruk knappene Start her og Slutt her for å merke uten mus."></canvas><div class="row" style="margin-top:6px;flex-wrap:nowrap"><button id="zo" aria-label="Zoom ut">Zoom ut</button><button id="zi" aria-label="Zoom inn">Zoom inn</button><input type="range" id="pan" min="0" max="1" step="0.001" value="0" aria-label="Flytt tidslinjen"></div></div></div>
+<div class="parts" id="parts"></div>
+<section><h2>Hvilken måte låter best?</h2><p id="cover"></p><div class="ways" id="ways"></div><div class="two" id="mix"></div>
+<div class="row" style="margin-top:16px"><button class="main" id="copy">Kopier valget</button><span class="dim" id="copied">Lim det inn i chatten, så bygger Claude ferdig verktøyet på den måten.</span></div></section></div></div>
+<div class="bar"><div class="w"><button id="stop">Stopp</button><button id="gas">Gass (W)</button><div id="rpm">0<small>o/min</small></div><label class="s h"><span>Hold turtallet på <b id="o-hold">3500</b></span><input type="range" id="hold" min="820" max="8400" step="10" value="3500"></label><div class="row m"><button id="m-all">Hele turen</button><button id="m-dyno">Dyno</button><button id="m-idle">Tomgang</button></div></div></div>
+<script>/* PullCore - plays an engine from one real recording. Plain arithmetic, no Web Audio, so it runs in an audio thread, offline or in another engine.
+ *   clips: { idle, pull, limit, shift, lift }, each { pcm, rate, rpm: Float32Array or null } (rpm: one value every 10 ms)
+ * It runs through the recording itself, and only jumps when the revs asked for are too far from the revs in the recording.
+ * Every jump is lined up with the wave it leaves, so no beat is lost. Nothing is pitched more than a little, and nothing is made up.
+ */
+function PullCore(sr, clips, opt) {
+  'use strict';
+  var HOP = 0.01, O = { warp: 0, top: 8400, from: 1900, tol: 0.1, fade: 0.03, voices: 1, vol: { idle: 1, pull: 1, limit: 1, shift: 1, lift: 1 }, idleRpm: 820 }, k, seed = 7;
+  for (k in opt || {}) O[k] = opt[k];
+  function rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
+  function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
+  function at(c, p) { var i = p | 0, f = p - i, d = c.pcm; if (i < 1 || i + 2 >= d.length) return 0; var a = d[i - 1], b = d[i], e = d[i + 1], g = d[i + 2]; return b + 0.5 * f * (e - a + f * (2 * a - 5 * b + 4 * e - g + f * (3 * (b - e) + g - a))); }
+  function revs(c, p) { var x = p / c.rate / HOP, i = clamp(x | 0, 0, c.rpm.length - 2); return c.rpm[i] + (c.rpm[i + 1] - c.rpm[i]) * clamp(x - i, 0, 1); }
+  function find(c, r) { var a = 0, b = c.rpm.length - 1, up = c.rpm[b] > c.rpm[0]; while (b - a > 1) { var m = (a + b) >> 1; if (c.rpm[m] < r === up) a = m; else b = m; } return (a + clamp((r - c.rpm[a]) / (c.rpm[b] - c.rpm[a] || 1), 0, 1)) * HOP * c.rate; }
+
+  /* One reader in one clip. pos runs through the recording, old fades out after a jump */
+  function Head(c, tol) { this.c = c; this.tol = tol; this.pos = -1; this.old = 0; this.f = 1; this.ro = 0; this.rate = 1; this.age = 0; this.left = 0; this.jumps = 0; }
+  Head.prototype.line = function (want) {                     // the place near want that goes on most like the sound does now
+    var c = this.c, s = c.rate, span = Math.round(0.02 * s), len = Math.round(0.022 * s), st = Math.max(1, Math.round(s / 11025)), from = this.pos, best = -2, bp = want, rho = 0, q, i, lo = Math.max(2, want - span), hi = Math.min(c.pcm.length - len * 1.6, want + span);
+    if (from < 0 || from + len >= c.pcm.length || hi <= lo) { this.rho = 0; return clamp(want, 2, c.pcm.length - 4); }
+    function like(q, sk) { var x = 0, a = 1e-9, b = 1e-9; for (i = 0; i < len; i += sk) { var u = c.pcm[(from + i) | 0], v = c.pcm[(q + i) | 0]; x += u * v; a += u * u; b += v * v; } return x / Math.sqrt(a * b); }
+    for (q = lo; q < hi; q += st * 2) { if (Math.abs(q - from) < 0.006 * s) continue; rho = like(q, st * 2); if (rho > best) { best = rho; bp = q; } }
+    var mid = bp; best = -2; for (q = Math.max(2, mid - 2 * st); q <= mid + 2 * st; q += Math.max(1, st >> 1)) { rho = like(q, st); if (rho > best) { best = rho; bp = q; } }
+    this.rho = clamp(best, 0, 1); return bp;
+  };
+  Head.prototype.jump = function (want) { var p = this.line(want); if (this.pos >= 0) { this.old = this.pos; this.ro = this.rate; this.f = 0; } else this.f = 1; this.pos = p; this.jumps++; this.age = 0; };
+  Head.prototype.plan = function (r, slope, dt) {             // once per block: pitch, and whether to jump
+    var c = this.c, n = c.pcm.length, tail = n - (O.fade + 0.03) * c.rate; this.age += dt; if (!(this.pos >= 0) || this.pos > n - 8) { this.pos = -1; this.f = 1; }   // never stuck in silence
+    if (!c.rpm) { this.rate = r; this.left -= dt; if (this.pos < 0 || (this.pos > tail && this.f >= 1)) this.jump(c.once ? 2 : 2 + rnd() * Math.max(0, tail - 2) * 0.35); return; }
+    var up = c.rpm[c.rpm.length - 1] > c.rpm[0], lo = Math.min(c.rpm[0], c.rpm[c.rpm.length - 1]), hi = Math.max(c.rpm[0], c.rpm[c.rpm.length - 1]), t = clamp(r, lo, hi), d = this.pos < 0 ? 9 : Math.log(t / revs(c, this.pos)), T = this.tol;
+    if (this.f >= 1 && (Math.abs(d) > T || this.pos > tail)) {
+      var i0 = clamp(Math.round(find(c, t) / c.rate / HOP), 15, c.rpm.length - 16) || 0, i1 = Math.min(c.rpm.length - 1, i0 + 15), i2 = Math.max(0, i0 - 15), own = (c.rpm[i1] - c.rpm[i2]) / (Math.max(1, i1 - i2) * HOP) || 1, same = clamp(slope / own, 0, 1), back = (1 - same) * T * (0.55 + 0.4 * rnd()), aim = clamp(t * Math.exp(up ? -back : back), lo, hi); var goal = Math.max(2, Math.min(find(c, aim), tail - Math.min(0.4 * c.rate, n * 0.4))); if (!(this.pos >= 0) || this.pos > tail || Math.abs(goal - this.pos) > Math.min(0.12 * c.rate, n * 0.15)) this.jump(goal);   // always room to play on, so it never stutters at the top
+    }
+    this.rate = clamp(r / revs(c, this.pos), 0.35, 1.25);
+  };
+  Head.prototype.next = function () {
+    var c = this.c, g = c.rate / sr, v = at(c, this.pos); this.pos += this.rate * g;
+    if (this.f < 1) { var f = this.f, w = at(c, this.old); this.old += this.ro * g; v = (v * f + w * (1 - f)) / Math.sqrt(1 - 2 * f * (1 - f) * (1 - this.rho)); this.f += 1 / (O.fade * sr); }
+    return v;
+  };
+
+  var H = {}, W = {}, S = { rpm: 0, throttle: 0, cut: false, shift: false }, rpm = 0, thr = 0, slope = 0, heard = 0, lim = 0, sh = -1, lp = 0, lq = 0, was = false, dcx = 0, dcy = 0;
+  function build() {
+    H = {}; W = {}; ['idle', 'pull', 'limit', 'shift', 'lift'].forEach(function (n) { var c = clips[n]; if (!c) return; H[n] = [new Head(c, O.tol)]; if (O.voices > 1 && n === 'pull') H[n].push(new Head(c, O.tol * 1.35)); W[n] = 0; }); if (clips.shift) clips.shift.once = true;
+  }
+  build();
+  this.options = function (o) { for (var q in o) O[q] = o[q]; build(); };
+  this.set = function (s) { for (var q in s) S[q] = s[q]; };
+  this.state = function () { return { w: W, jumps: H.pull ? H.pull[0].jumps : 0, at: H.pull ? H.pull[0].pos : 0 }; };
+  this.real = function (v) { var low = H.pull ? Math.min(clips.pull.rpm[0], clips.pull.rpm[clips.pull.rpm.length - 1]) : 1e9, full = low > O.from ? Math.log(O.top / low) / Math.log(O.top / O.from) : 1, pw = 1 + (full - 1) * O.warp; return O.top * Math.pow(v / O.top, 1 / pw); };   // heard revs to shown revs
+  this.process = function (out, n) {
+    var dt = n / sr, to = Math.max(0, S.rpm), G = {}, i, q, r0 = rpm; rpm += (to - rpm) * Math.min(1, dt / 0.012); if (rpm < 5 && to < 5) { for (i = 0; i < n; i++) out[i] = 0; for (q in W) W[q] = 0; return; }
+    slope += ((rpm - r0) / dt - slope) * Math.min(1, dt / 0.08); thr += (S.throttle - thr) * Math.min(1, dt / 0.03);
+    lim = S.cut ? 0.16 : Math.max(0, lim - dt);
+    if (S.shift && !was && H.shift) { sh = 0; H.shift[0].pos = -1; } was = !!S.shift; if (sh >= 0) { sh += dt; if (sh > clips.shift.pcm.length / clips.shift.rate - 0.06) sh = -1; }
+    var low = H.pull ? Math.min(clips.pull.rpm[0], clips.pull.rpm[clips.pull.rpm.length - 1]) : 1e9, x = H.idle ? clamp((rpm - O.idleRpm * 1.12) / Math.max(200, Math.max(Math.min(low * 1.02, O.from * 1.3), O.idleRpm * 1.5) - O.idleRpm * 1.12), 0, 1) : 1; if (!H.pull && !H.lift) x = 0;
+    var full = low < 1e9 && low > O.from ? Math.log(O.top / low) / Math.log(O.top / O.from) : 1, pw = 1 + (full - 1) * O.warp; heard = O.top * Math.pow(rpm / O.top, pw);
+    var gas = clamp(thr * 2.2, 0, 1), onL = H.limit && lim > 0 ? 1 : 0, onS = sh >= 0 ? 1 : 0, rest = 1 - Math.max(onL, onS), run = clamp((rpm - 250) / 300, 0, 1);
+    G.idle = Math.cos(x * Math.PI / 2) * rest * (H.pull || rpm < O.idleRpm * 2.2 ? 1 : 0); G.pull = Math.sin(x * Math.PI / 2) * (H.lift ? Math.sqrt(gas) : 0.4 + 0.6 * gas) * rest; G.lift = Math.sin(x * Math.PI / 2) * Math.sqrt(1 - gas) * rest; G.limit = onL; G.shift = onS;
+    for (q in H) { var on = W[q] > 1e-4 || G[q] > 1e-4; if (!on) { H[q][0].pos = -1; if (H[q][1]) H[q][1].pos = -1; continue; } var z = q === 'idle' ? clamp(rpm / O.idleRpm, 0.7, 1.6) : q === 'pull' || q === 'lift' ? heard : 1; for (i = 0; i < H[q].length; i++) H[q][i].plan(z, slope * pw * heard / Math.max(rpm, 1), dt); }
+    var aw = 1 - Math.exp(-1 / (sr * 0.014)), cut = H.lift ? 20000 : 20000 * Math.pow(0.06, 1 - gas), al = 1 - Math.exp(-6.283 * Math.min(cut, sr * 0.4) / sr);
+    for (i = 0; i < n; i++) {
+      var v = 0; for (q in H) { W[q] += aw * ((G[q] || 0) * run - W[q]); if (H[q][0].pos < 0) continue; var y = H[q][0].next(); if (H[q][1]) y = (y + H[q][1].next()) * 0.72; if (q === 'pull') { lp += al * (y - lp); y = cut > 15000 ? y : lp; } v += y * W[q] * O.vol[q] * O.vol[q]; }
+      dcy = v - dcx + 0.997 * dcy; dcx = v; out[i] = dcy / Math.sqrt(1 + 0.35 * dcy * dcy);
+    }
+  };
+}
+
+/* Finds how the revs move in a part. Gives one number every 10 ms, only right compared with each other. clear: 0 to 1, how sure it is */
+function trackRevs(pcm, rate, dir) {
+  'use strict';
+  var st = Math.max(1, Math.round(rate / 8000)), r = rate / st, n = Math.floor(pcm.length / st), x = new Float32Array(n), i, j, k, t, z = 0;
+  for (i = 0; i < n; i++) { var s = 0; for (j = 0; j < st; j++) s += pcm[i * st + j]; x[i] = s / st; }
+  var N = 4096, half = N / 2, win = Math.round(r * 0.1), hop = r * 0.01, T = Math.max(3, Math.floor(n / hop)), re = new Float64Array(N), im = new Float64Array(N), co = new Float64Array(half), si = new Float64Array(half); for (i = 0; i < half; i++) { co[i] = Math.cos(2 * Math.PI * i / N); si[i] = -Math.sin(2 * Math.PI * i / N); }
+  function fft() { for (var i = 1, j = 0; i < N; i++) { var b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { var q = re[i]; re[i] = re[j]; re[j] = q; q = im[i]; im[i] = im[j]; im[j] = q; } } for (var L = 2; L <= N; L *= 2) for (var a = 0; a < N; a += L) for (var h = L / 2, m = 0, w = N / L; m < h; m++) { var c = co[m * w], d = si[m * w], u = a + m, v = u + h, e = re[v] * c - im[v] * d, f = re[v] * d + im[v] * c; re[v] = re[u] - e; im[v] = im[u] - f; re[u] += e; im[u] += f; } }
+  var PER = 72, F0 = 24, Q = Math.round(PER * 4.2), HN = 12, sal = [], top = Math.min(half - 2, Math.floor(1800 / r * N));
+  for (t = 0; t < T; t++) {
+    re.fill(0); im.fill(0); var o = Math.round(t * hop - win / 2); for (i = 0; i < win; i++) re[i] = (x[o + i] || 0) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / win)); fft();
+    var mg = new Float64Array(half), cs = new Float64Array(half + 1); for (i = 0; i < half; i++) { mg[i] = Math.log(1e-7 + Math.hypot(re[i], im[i])); cs[i + 1] = cs[i] + mg[i]; }
+    for (i = 0; i <= top; i++) { var a0 = Math.max(0, i - 110), b0 = Math.min(half, i + 110); re[i] = mg[i] - (cs[b0] - cs[a0]) / (b0 - a0); }
+    var row = new Float32Array(Q); for (k = 0; k < Q; k++) { var f = F0 * Math.pow(2, k / PER) / r * N, sc = 0, wt = 0; for (j = 1; j <= HN && j * f < top; j++) { var p = j * f, m = p | 0, g = re[m] + (re[m + 1] - re[m]) * (p - m), p2 = (j - 0.5) * f, m2 = p2 | 0, wj = 1 / Math.sqrt(j + 1); sc += wj * (g - 0.6 * (re[m2] + (re[m2 + 1] - re[m2]) * (p2 - m2))); wt += wj; } row[k] = sc / (wt || 1) * Math.min(1, j / 6); } sal.push(row);
+  }
+  var cost = new Float64Array(Q), prev = new Float64Array(Q), from = [], R = 3, STEP = [0, 0.02, 0.3, 0.9]; for (k = 0; k < Q; k++) prev[k] = sal[0][k];
+  for (t = 1; t < T; t++) { var bk = new Int16Array(Q); for (k = 0; k < Q; k++) { var bb = -1e9, bi = k; for (j = -R; j <= R; j++) { var q0 = k - j; if (q0 < 0 || q0 >= Q) continue; var wrong = j * dir < 0 ? 0.5 * Math.abs(j) : 0, c2 = prev[q0] - STEP[Math.abs(j)] - wrong; if (c2 > bb) { bb = c2; bi = q0; } } cost[k] = bb + sal[t][k]; bk[k] = bi; } from.push(bk); var sw = prev; prev = cost; cost = sw; }
+  var best = 0; for (k = 1; k < Q; k++) if (prev[k] > prev[best]) best = k; var path = new Float64Array(T), sure = new Float32Array(T), sum = 0, all = 0; for (t = T - 1; t >= 0; t--) { var ro = sal[t], c0 = ro[best], l = ro[best - 1] === undefined ? c0 : ro[best - 1], u2 = ro[best + 1] === undefined ? c0 : ro[best + 1], de = l - 2 * c0 + u2; path[t] = best + (de < 0 ? clampT((l - u2) / 2 / de) : 0); sum += c0; sure[t] = c0 / 2; var mean = 0; for (k = 0; k < Q; k++) mean += Math.abs(ro[k]); all += mean / Q; if (t) best = from[t - 1][best]; }
+  function clampT(v) { return Math.max(-0.5, Math.min(0.5, v)); }
+  // a straight line through the nearest 0.15 s, so the pitch does not tremble
+  var M = 8, out = new Float32Array(T); for (t = 0; t < T; t++) { var sx = 0, sy = 0, sxx = 0, sxy = 0, sw2 = 0; for (j = -M; j <= M; j++) { if (t + j < 0 || t + j >= T) continue; var w2 = 1 - Math.abs(j) / (M + 1); sw2 += w2; sx += w2 * j; sy += w2 * path[t + j]; sxx += w2 * j * j; sxy += w2 * j * path[t + j]; } var D = sw2 * sxx - sx * sx; out[t] = F0 * Math.pow(2, (D ? (sxx * sy - sx * sxy) / D : sy / sw2) / PER); }
+  return { f: out, sure: sure, clear: Math.max(0, Math.min(1, (sum / T) / 2)), ratio: out[T - 1] / out[0] };
+}
+/* The revs may only go one way through a pull: takes the nearest curve that does */
+function oneWay(f, dir) { var v = [], n = [], i; for (i = 0; i < f.length; i++) { v.push(f[i] * dir); n.push(1); while (v.length > 1 && v[v.length - 2] > v[v.length - 1]) { var b = v.pop(), c = n.pop(), a = v.pop(), d = n.pop(); v.push((a * d + b * c) / (c + d)); n.push(c + d); } } var o = new Float32Array(f.length), p = 0; v.forEach(function (x, q) { for (i = 0; i < n[q]; i++) o[p++] = x * dir + dir * p * 1e-4; }); return o; }
+/* Where a marked pull really ends: a mark that runs into the limiter or the next gear would make the top bounce. f: revs before oneWay. Gives the number of 10 ms steps to keep */
+function trimPull(f) { var i, m = 0, n = f.length; for (i = 1; i < n; i++) if (f[i] > f[m]) m = i; for (i = 0; i < m && f[i] < f[m] * 0.985; i++); i = Math.min(n, i + 4); return i < 50 ? n : i; }
+</script><script>/* How the revs move while testing. set() gives what the sound needs */
+function RevSim() {
+  var M = this, IDLE = 820, LIM = 8550, RATIO = [3.23, 2.105, 1.458, 1.107, 0.848], UP = [3600, 2300, 1500, 1050, 700];
+  M.mode = ''; M.rpm = 0; M.thr = 0; M.gas = 0; M.cut = false; M.shift = 0; M.gear = 0; M.t = 0; M.end = 0; M.hold = 3500; M.shiftTime = 0.3; M.quiet = 0; M.ride = null; M.p = -1; M.lim = LIM;
+  /* Lets full gas rise just as fast as in the recording, so the pull is played straight through and never jumps. curve: revs every 10 ms, real: turns heard revs into shown revs */
+  M.follow = function (curve, real) { M.ride = curve && curve.length > 30 ? Array.prototype.map.call(curve, real || function (v) { return v; }) : null; M.p = -1; };
+  M.go = function (m) { if (!M.mode || M.rpm < 400) M.rpm = m === 'dyno' ? 1800 : 820; M.mode = m; M.top = false; M.t = M.end = M.gear = M.shift = M.quiet = M.hit = 0; M.cut = false; M.p = -1; M.lim = LIM; };
+  M.stop = function () { M.mode = ''; M.rpm = M.thr = M.gas = M.shift = 0; M.cut = false; };
+  M.step = function (dt) {
+    var w = 0, fall = 650 + 0.42 * M.rpm; M.t += dt; function near(to, k) { M.rpm += (to - M.rpm) * Math.min(1, dt * k); }
+    function push(g) {
+      w = 1; var c = M.ride, e = c ? c.length - 14 : 0;
+      if (c && !M.cut && !M.hit && M.rpm >= c[0]) { if (M.p < 0) { M.p = 0; while (M.p < e && c[M.p] < M.rpm) M.p++; } M.p = Math.min(e, M.p + dt * 100); var i = M.p | 0; M.rpm = Math.max(M.rpm, c[i] + (c[i + 1] - c[i]) * (M.p - i)); if (M.p >= e) { M.top = true; M.lim = M.rpm; } return; }
+      if (!M.cut) M.rpm += UP[g] * (0.75 + 0.35 * Math.min(1, M.rpm / 5000)) * dt; }
+    if (M.mode === 'idle') { w = M.gas; if (w > 0.03) { if (!M.cut) M.rpm += 7000 * w * (1 - 0.3 * M.rpm / LIM) * dt; M.quiet = 0; } else { if (M.rpm > IDLE) M.rpm = Math.max(IDLE, M.rpm - fall * dt); else near(IDLE, 5); M.quiet += dt; if (M.quiet > 20) { M.stop(); return 'quiet'; } } }
+    else if (M.mode === 'hold') { w = 0.9; near(M.hold, 5); }
+    else if (M.mode === 'dyno') { if (M.end) { M.rpm -= fall * dt; if (M.rpm < 1000) { M.stop(); return 'done'; } } else if (M.t < 0.6) { w = 0.3; near(1900, 5); } else { push(3); if (M.cut && !M.hit) M.hit = M.t; if (M.hit && M.t - M.hit > 1.2) M.end = 1; } }
+    else if (M.mode === 'all') {
+      if (M.end) { M.rpm -= fall * dt; if (M.rpm < 900) { M.stop(); return 'done'; } } else if (M.t < 2) near(IDLE, 5);
+      else if (M.shift > 0) { M.shift -= dt; var u = 1 - Math.max(0, M.shift) / M.shiftTime; M.rpm = M.r0 + (M.r1 - M.r0) * Math.min(1, u * 1.1); }
+      else { push(M.gear); if (M.gear < 2 && (M.rpm > 8250 || M.top)) { M.r0 = M.rpm; M.r1 = M.rpm * RATIO[M.gear + 1] / RATIO[M.gear]; M.gear++; M.shift = M.shiftTime; M.p = -1; M.top = false; M.lim = LIM; } else if (M.gear === 2) { if (M.cut && !M.hit) M.hit = M.t; if (M.hit && M.t - M.hit > 1.3) M.end = 1; } }
+    }
+    if (M.rpm >= M.lim) M.cut = true; else if (M.rpm < M.lim - 140) M.cut = false; if (M.cut && M.mode !== 'hold') M.rpm = Math.min(M.rpm, M.lim + 20) - 2200 * dt;
+    M.thr += (w - M.thr) * Math.min(1, dt * 16); return '';
+  };
+  M.out = function () { return { rpm: M.rpm, throttle: M.thr, cut: M.cut, shift: M.shift > 0 }; };
+}
+</script><script>/* autoMark - listens through a whole recording and guesses where idle, a pull, the limiter, a gear change and lifting off are.
+ * All overtones of an engine move the same distance on a log scale, so it measures how far the picture of the tones shifts from moment to moment.
+ * That needs no knowledge of the engine. Gives { marks: {name: [from, to]}, sure: {name: 0..1}, debug } */
+function autoMark(pcm, rate) {
+  'use strict';
+  var st = Math.max(1, Math.round(rate / 5500)), r = rate / st, n = Math.floor(pcm.length / st), x = new Float32Array(n), i, j, k, t, s;
+  for (i = 0; i < n; i++) { s = 0; for (j = 0; j < st; j++) s += pcm[i * st + j]; x[i] = s / st; }
+  var H = 0.02, hop = r * H, T = Math.floor(n / hop), N = 2048, win = Math.round(r * 0.11), B = 250, PER = 48, F0 = 62, re = new Float64Array(N), im = new Float64Array(N), co = [], si = [], hw = [], tw = 0;
+  for (i = 0; i < N / 2; i++) { co.push(Math.cos(2 * Math.PI * i / N)); si.push(-Math.sin(2 * Math.PI * i / N)); } for (i = 0; i < win; i++) { hw.push(0.5 - 0.5 * Math.cos(2 * Math.PI * i / win)); tw += hw[i]; }
+  function fft() { for (var i = 1, j = 0; i < N; i++) { var b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { var q = re[i]; re[i] = re[j]; re[j] = q; } } for (var L = 2; L <= N; L *= 2) for (var h = L / 2, w = N / L, a = 0; a < N; a += L) for (var m = 0; m < h; m++) { var c = co[m * w], d = si[m * w], u = a + m, v = u + h, e = re[v] * c - im[v] * d, f = re[v] * d + im[v] * c; re[v] = re[u] - e; im[v] = im[u] - f; re[u] += e; im[u] += f; } }
+  var X = [], lev = new Float32Array(T), cen = new Float32Array(T), bp = []; for (k = 0; k < B; k++) bp.push(F0 * Math.pow(2, k / PER) / r * N);
+  for (t = 0; t < T; t++) {
+    re.fill(0); im.fill(0); var o = Math.round(t * hop - win / 2), e = 0, n0 = 0; for (i = 0; i < win; i++) { var v = x[o + i] || 0; re[i] = v * hw[i]; e += v * v; } lev[t] = 10 * Math.log10(e / win + 1e-9); fft();
+    var row = new Float32Array(B), cs = new Float64Array(B + 1), c1 = 0, c2 = 1e-9; for (k = 0; k < B; k++) { var p = bp[k], m = p | 0, a0 = Math.hypot(re[m], im[m]), a1 = Math.hypot(re[m + 1], im[m + 1]), am = a0 + (a1 - a0) * (p - m); c1 += am * am * k; c2 += am * am; row[k] = Math.log(am + 1e-5 * tw); cs[k + 1] = cs[k] + row[k]; } cen[t] = c1 / c2;
+    var q = new Float32Array(B); for (k = 0; k < B; k++) { var lo = Math.max(0, k - 14), hi = Math.min(B, k + 15); q[k] = Math.max(0, row[k] - (cs[hi] - cs[lo]) / (hi - lo)); n0 += q[k] * q[k]; } n0 = Math.sqrt(n0) || 1; for (k = 0; k < B; k++) q[k] /= n0; X.push(q);
+  }
+  // how far the picture shifts in 0.16 s, averaged over neighbours
+  var D = 4, S = 26, C = [], sl = new Float32Array(T), cf = new Float32Array(T); for (t = 0; t < T; t++) { var c = new Float32Array(2 * S + 1), A = X[Math.max(0, t - D)], Z = X[Math.min(T - 1, t + D)]; for (j = -S; j <= S; j++) { s = 0; for (k = Math.max(0, -j); k < Math.min(B, B - j); k++) s += A[k] * Z[k + j]; c[j + S] = s; } C.push(c); }
+  var loud = Array.prototype.slice.call(lev).sort(function (a, b) { return a - b; })[Math.floor(T * 0.9)] || -90, W = 4;
+  var M = 2 * S + 1, prev = new Float64Array(M), bk = []; for (t = 0; t < T; t++) { var c3 = new Float64Array(M), cur = new Float64Array(M), b3 = new Int8Array(M); for (i = -W; i <= W; i++) if (C[t + i]) for (j = 0; j < M; j++) c3[j] += C[t + i][j] / (2 * W + 1); C[t].avg = c3; for (j = 0; j < M; j++) { var bb = -1e9, bi = j; for (k = Math.max(0, j - 3); k <= Math.min(M - 1, j + 3); k++) { var z = prev[k] - 0.035 * (k - j) * (k - j); if (z > bb) { bb = z; bi = k; } } cur[j] = bb + c3[j]; b3[j] = bi; } bk.push(b3); prev = cur; }
+  var at = 0; for (j = 1; j < M; j++) if (prev[j] > prev[at]) at = j; for (t = T - 1; t >= 0; t--) { var g = C[t].avg, l = g[at - 1], u = g[at + 1], de = l - 2 * g[at] + u, fr = l !== undefined && u !== undefined && de < 0 ? Math.max(-0.5, Math.min(0.5, (l - u) / 2 / de)) : 0; cf[t] = g[at]; sl[t] = lev[t] < loud - 45 ? 0 : (at - S + fr) / PER / (2 * D * H); at = bk[t][at]; }
+  function smooth(a, w) { var o = new Float32Array(T), c = 0, m = 0; for (var i = -w; i < T; i++) { if (i + w < T) { c += a[i + w]; m++; } if (i - w - 1 >= 0) { c -= a[i - w - 1]; m--; } if (i >= 0) o[i] = c / m; } return o; }
+  var v1 = smooth(sl, 5), lv = smooth(lev, 5), g1 = new Float32Array(T + 1); for (t = 0; t < T; t++) g1[t + 1] = g1[t] + sl[t] * H;
+  // flutter: how much the loudness shakes 5 to 25 times a second
+  var fast = new Float32Array(T); for (t = 0; t < T; t++) { e = 0; o = Math.round(t * hop); for (i = 0; i < hop; i++) e += Math.pow(x[o + i] || 0, 2); fast[t] = 10 * Math.log10(e / hop + 1e-9); } var fs2 = smooth(fast, 6), sh = new Float32Array(T); for (t = 0; t < T; t++) sh[t] = Math.abs(fast[t] - fs2[t]); sh = smooth(sh, 10);
+  function runs(test, gap, min) { var o = [], a = -1, last = -1, t; for (t = 0; t <= T; t++) { if (t < T && test(t)) { if (a < 0) a = t; last = t; } else if (a >= 0 && (t === T || t - last > gap / H)) { if ((last - a) * H >= min) o.push([a, last + 1]); a = -1; } } return o; }
+  function mean(a, p, q) { var s = 0; for (var i = p; i < q; i++) s += a[i]; return s / Math.max(1, q - p); }
+  function grow(p) { return g1[p[1]] - g1[p[0]]; }
+  var ok = function (t) { return lev[t] > loud - 40; }, up = runs(function (t) { return ok(t) && v1[t] > 0.05; }, 0.24, 0.5), down = runs(function (t) { return ok(t) && v1[t] < -0.12; }, 0.1, 0.12), flat = runs(function (t) { return ok(t) && Math.abs(v1[t]) < 0.07; }, 0.16, 0.3), marks = {}, sure = {};
+  function put(k, a, b, q) { marks[k] = [+(Math.max(0, a) * H).toFixed(2), +(Math.min(T, b) * H).toFixed(2)]; sure[k] = Math.max(0, Math.min(1, q)); }
+  up = up.filter(function (p) { return grow(p) > 0.2; }); function worth(p) { return Math.min(1.6, grow(p)) * Math.min(1, (p[1] - p[0]) * H / 1.5) * (0.3 + mean(cf, p[0], p[1])) * Math.pow(10, (mean(lev, p[0], p[1]) - loud) / 40); }
+  var pull = null; up.forEach(function (p) { if (!pull || worth(p) > worth(pull)) pull = p; });
+  if (pull) {
+    var a = pull[0], b = pull[1]; if ((b - a) * H > 13.5) a = Math.round(b - 13.5 / H); put('pull', a, b, Math.min(1, grow(pull) / 0.45) * Math.min(1, mean(cf, a, b) / 0.45));
+    var best = null, bq = 0; flat.forEach(function (p) { var before = up.filter(function (u) { return Math.abs(u[1] - p[0]) * H < 0.45 && u[0] < p[0]; })[0]; if (!before) return; var q = (0.4 + Math.min(1, mean(sh, p[0], p[1]) / 2)) * Math.min(1, (p[1] - p[0]) * H / 0.5) * Math.pow(10, (mean(lev, p[0], p[1]) - loud) / 30); if (q > bq) { bq = q; best = p; } });
+    if (best) put('limit', best[0] + 3, Math.min(best[1] - 2, best[0] + 4.9 / H), 0.25 + 0.5 * Math.min(1, mean(sh, best[0], best[1]) / 1.6));
+    var gear = null, gq = 0, lift = null, lq = 0; down.forEach(function (p) { var d = (p[1] - p[0]) * H, f = -grow(p), next = up.filter(function (u) { return u[0] > p[0] && (u[0] - p[1]) * H < 0.35; })[0], prev = up.filter(function (u) { return u[1] <= p[0] + 8 && (p[0] - u[1]) * H < 1.6; })[0]; if (next && prev && d < 1.5 && f > 0.1 && f < 1.3) { var q = Math.min(1, f / 0.3) * (0.3 + mean(cf, p[0], p[1])); if (q > gq) { gq = q; gear = p; } } var w = Math.min(1.8, f) * (0.3 + mean(cf, p[0], p[1])) * (next ? 0.5 : 1) * (up.some(function (u) { return u[1] <= p[0] + 8 && (p[0] - u[1]) * H < 2.6; }) ? 1 : 0.4); if (f > 0.25 && w > lq) { lq = w; lift = p; } });
+    if (gear) put('shift', gear[0] - 3, Math.min(gear[1] + 4, gear[0] + 1.5 / H), gq); if (lift) put('lift', lift[0] + 2, Math.min(lift[1], lift[0] + 5.9 / H), Math.min(1, lq * 1.3));
+  }
+  // idle: steady, quiet and deep, and not next to full gas. Before the first pull is most likely
+  var idle = null, iq = 0, first = up.length ? up[0][0] : T, calm = runs(function (t) { return ok(t) && Math.abs(v1[t]) < 0.12; }, 0.1, 0.9); calm.forEach(function (p) { var m = marks.limit; if (m && p[0] * H < m[1] && p[1] * H > m[0]) return; var L = mean(lev, p[0], p[1]), deep = mean(cen, p[0], p[1]) / B, q = Math.min(1, (p[1] - p[0]) * H / 2) * (p[1] <= first + 10 ? 1 : 0.5) * (1.15 - deep) * Math.min(1, 0.45 + (loud - L) / 20); if (q > iq) { iq = q; idle = p; } });
+  if (idle) { var i0 = idle[0] + 4, i1 = idle[1] - 6; if ((i1 - i0) * H > 5.9) { i0 = Math.round((i0 + i1) / 2 - 2.9 / H); i1 = i0 + 290; } put('idle', i0, i1, iq); }
+  return { marks: marks, sure: sure, debug: { up: up, down: down, flat: flat, calm: calm, v: v1, cf: cf, sh: sh, H: H } };
+}
+</script><script>/* ReadSound - gets the sound out of a file, also big screen recordings. get(file, ctx, tell) gives { x, sr, T, cut } or throws { why }
+ * why: 'mute' no sound track, 'codec' a sound format the browser lacks, 'none' not a sound or video, 'long' */
+var ReadSound = (function () {
+  'use strict';
+  var MAX = 600, RATE = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+  function bad(why, extra) { var e = new Error(why); e.why = why; e.extra = extra || ''; return e; }
+  async function view(f, a, n) { return new DataView(await f.slice(a, a + n).arrayBuffer()); }
+  function name(v, p) { return String.fromCharCode(v.getUint8(p), v.getUint8(p + 1), v.getUint8(p + 2), v.getUint8(p + 3)); }
+  function kids(v, a, b) { var o = []; while (a + 8 <= b) { var n = v.getUint32(a), h = 8; if (n === 1) { n = Number(v.getBigUint64(a + 8)); h = 16; } if (n === 0) n = b - a; if (n < h || a + n > b) break; o.push({ t: name(v, a + 4), a: a + h, b: a + n }); a += n; } return o; }
+  function kid(v, k, path) { path.split('/').forEach(function (t) { k = k && kids(v, k.a, k.b).filter(function (x) { return x.t === t; })[0]; }); return k; }
+  /* Takes only the sound out of an MP4 or MOV, so the size of the picture does not matter */
+  async function mp4(f) {
+    var p = 0, moov = null, seen = 0; while (p + 8 <= f.size && seen++ < 5000) { var h = await view(f, p, 16), n = h.getUint32(0), t = name(h, 4); if (n === 1) n = Number(h.getBigUint64(8)); if (n === 0) n = f.size - p; if (!/^[\w ]{4}$/.test(t) || n < 8) break; if (t === 'moov') { moov = await view(f, p, n); break; } p += n; }
+    if (!moov) throw bad('notmp4'); var v = moov, top = { a: 8, b: v.byteLength }, traks = kids(v, top.a, top.b).filter(function (x) { return x.t === 'trak'; }), tr = null; traks.forEach(function (x) { var hd = kid(v, x, 'mdia/hdlr'); if (!tr && hd && name(v, hd.a + 8) === 'soun') tr = x; }); if (!tr) throw bad('mute');
+    var st = kid(v, tr, 'mdia/minf/stbl'), sd = kid(v, st, 'stsd'), kind = name(v, sd.a + 12); if (kind !== 'mp4a') throw bad('codec', kind); var q = sd.a, i, j; while (q < sd.b - 4 && name(v, q) !== 'esds') q++; if (q >= sd.b - 4) throw bad('codec', kind);
+    q += 8; while (q < sd.b && v.getUint8(q) !== 5) { var tag = v.getUint8(q++); while (v.getUint8(q) & 128) q++; q++; if (tag === 3) q += 3; else if (tag === 4) q += 13; } q++; while (v.getUint8(q) & 128) q++; q++; var c0 = v.getUint8(q), c1 = v.getUint8(q + 1), fi = (c0 & 7) << 1 | c1 >> 7, ch = c1 >> 3 & 15; if (fi > 12 || !ch) throw bad('odd');
+    var sz = kid(v, st, 'stsz'), sc = kid(v, st, 'stsc'), co = kid(v, st, 'stco'), big = !co; if (big) co = kid(v, st, 'co64'); var same = v.getUint32(sz.a + 4), count = v.getUint32(sz.a + 8), chunks = v.getUint32(co.a + 4), rows = v.getUint32(sc.a + 4); if (!count || !chunks) throw bad('frag');
+    var lim = Math.min(count, Math.ceil(MAX * RATE[fi] / 1024)), jobs = [], s = 0, row = 0; for (i = 0; i < chunks && s < lim; i++) { while (row + 1 < rows && v.getUint32(sc.a + 8 + (row + 1) * 12) <= i + 1) row++; var per = v.getUint32(sc.a + 8 + row * 12 + 4), off = big ? Number(v.getBigUint64(co.a + 8 + i * 8)) : v.getUint32(co.a + 8 + i * 4), list = [], len = 0; for (j = 0; j < per && s < lim; j++, s++) { var z = same || v.getUint32(sz.a + 12 + s * 4); list.push(z); len += z; } jobs.push({ off: off, len: len, list: list }); }
+    var parts = []; for (i = 0; i < jobs.length; i += 64) parts = parts.concat(await Promise.all(jobs.slice(i, i + 64).map(async function (J) { var d = new Uint8Array(await f.slice(J.off, J.off + J.len).arrayBuffer()), o = new Uint8Array(J.len + 7 * J.list.length), a = 0, b = 0; J.list.forEach(function (z) { var n = z + 7; o.set([255, 241, 64 | fi << 2 | ch >> 2, (ch & 3) << 6 | n >> 11, n >> 3 & 255, (n & 7) << 5 | 31, 252], b); o.set(d.subarray(a, a + z), b + 7); a += z; b += n; }); return o; })));
+    return { data: await new Blob(parts).arrayBuffer(), cut: lim < count };
+  }
+  function length(f) { return new Promise(function (ok) { var v = document.createElement('video'), u = URL.createObjectURL(f), t = setTimeout(done, 6000); function done() { clearTimeout(t); var d = v.duration; v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); ok(isFinite(d) && d > 0 ? d : 0); } v.preload = 'metadata'; v.onloadedmetadata = v.onerror = done; v.src = u; }); }
+  /* Last way out: plays the file without sound coming out, and listens in */
+  function listen(f, ctx, tell) {
+    return new Promise(function (ok, no) {
+      var v = document.createElement('video'), u = URL.createObjectURL(f), src, sp, got = [], n = 0, idle = 0, last = -1, t;
+      function end(e) { clearInterval(t); v.pause(); try { src.disconnect(); sp.disconnect(); } catch (x) {} v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); if (e) { no(e); return; } var x = new Float32Array(n), p = 0, top = 0; got.forEach(function (g) { x.set(g, p); p += g.length; }); for (p = 0; p < n; p += 7) top = Math.max(top, Math.abs(x[p])); if (top < 1e-4) no(bad('mute')); else ok({ x: x, sr: ctx.sampleRate, T: n / ctx.sampleRate, cut: v.duration > 180 }); }
+      v.onerror = function () { end(bad('none')); }; v.onended = function () { end(); }; v.src = u; v.preservesPitch = true;
+      v.onloadedmetadata = function () { src = ctx.createMediaElementSource(v); sp = ctx.createScriptProcessor(4096, 2, 1); sp.onaudioprocess = function (e) { if (v.paused) return; var a = e.inputBuffer.getChannelData(0), b = e.inputBuffer.getChannelData(1), o = new Float32Array(a.length); for (var i = 0; i < a.length; i++) o[i] = (a[i] + b[i]) / 2; got.push(o); n += o.length; }; src.connect(sp); sp.connect(ctx.destination); ctx.resume().then(function () { return v.play(); }).catch(function () { end(bad('none')); }); };
+      t = setInterval(function () { if (v.currentTime > 180) { end(); return; } if (v.currentTime === last) { if (++idle > 24) end(n > ctx.sampleRate ? null : bad('none')); } else idle = 0; last = v.currentTime; if (v.duration) tell('Spiller gjennom filen for å hente lyden, uten at du hører den: ' + Math.round(v.currentTime) + ' av ' + Math.round(Math.min(180, v.duration)) + ' sekunder'); }, 400);
+    });
+  }
+  function mono(b, cut) { var x = new Float32Array(b.length), c, d, i; for (c = 0; c < b.numberOfChannels; c++) { d = b.getChannelData(c); for (i = 0; i < x.length; i++) x[i] += d[i] / b.numberOfChannels; } return { x: x, sr: b.sampleRate, T: b.duration, cut: cut }; }
+  async function get(f, ctx, tell) {
+    var why = null, head = new Uint8Array(await f.slice(0, 12).arrayBuffer()), box = String.fromCharCode(head[4], head[5], head[6], head[7]), m = /ftyp|moov|mdat|wide|free|skip/.test(box), d = await length(f), small = f.size < 3e8 && d < MAX;
+    if (!f.size) throw bad('none'); var ways = m ? (small ? ['all', 'mp4'] : ['mp4', 'all']) : ['all'];
+    for (var i = 0; i < ways.length; i++) { try { if (ways[i] === 'mp4') { var q = await mp4(f); return mono(await ctx.decodeAudioData(q.data), q.cut); } if (f.size > 1.5e9 || d > MAX * 2) { why = why || bad('long'); continue; } return mono(await ctx.decodeAudioData(await f.arrayBuffer()), false); } catch (e) { if (e.why === 'mute' || e.why === 'codec') why = e; } }
+    if (why && why.why === 'mute') throw why; if (!d) throw why || bad('none'); try { return await listen(f, ctx, tell); } catch (e) { throw why && why.why !== 'long' ? why : e; }
+  }
+  return { get: get, mp4: mp4 };
+})();
+</script><script>/* LinkSound - a pasted link becomes a recording: the video plays here, and the browser lets the page listen to this tab. Nothing is fetched from the video site */
+var LinkSound = (function () {
+  'use strict';
+  function read(t) {
+    var m = /https?:\/\/\S+/i.exec(t || '') || /(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\/\S+/i.exec(t || ''), u; if (!m) return null; try { u = new URL(/^http/i.test(m[0]) ? m[0] : 'https://' + m[0]); } catch (e) { return null; }
+    var h = u.hostname.replace(/^(www|m|music)\./, ''), id = h === 'youtu.be' ? u.pathname.slice(1) : /^youtube(-nocookie)?\.com$/.test(h) ? u.searchParams.get('v') || (/^\/(?:shorts|embed|live)\/([^\/]+)/.exec(u.pathname) || [])[1] : '', s = String(u.searchParams.get('t') || u.searchParams.get('start') || ''), q = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(s) || [];
+    return { url: u.href, id: /^[\w-]{11}$/.test(id || '') ? id : '', at: (+q[1] || 0) * 3600 + (+q[2] || 0) * 60 + (+q[3] || 0) };
+  }
+  /* The player. on({ bad }) video may not be shown here, on({ end }) it is over */
+  function player(box, v, on) {
+    var f = document.createElement('iframe'), ok = false, t; f.src = 'https://www.youtube.com/embed/' + v.id + '?enablejsapi=1&playsinline=1&rel=0&start=' + v.at + '&origin=' + encodeURIComponent(location.origin); f.allow = 'autoplay; encrypted-media; fullscreen'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = 'Videoen'; box.textContent = ''; box.appendChild(f);
+    function post(o) { if (f.contentWindow) f.contentWindow.postMessage(JSON.stringify(Object.assign({ id: 1, channel: 'widget' }, o)), 'https://www.youtube.com'); }
+    function hear(e) { if (e.source !== f.contentWindow || e.origin !== 'https://www.youtube.com') return; var d; try { d = JSON.parse(e.data); } catch (x) { return; } ok = true; if (d.event === 'onError') on({ bad: d.info }); var s = d.event === 'onStateChange' ? d.info : d.info && d.info.playerState; if (s === 0) on({ end: true }); }
+    addEventListener('message', hear); t = setInterval(function () { if (ok) clearInterval(t); else post({ event: 'listening' }); }, 300); f.onload = function () { post({ event: 'listening' }); };
+    return { play: function () { post({ event: 'command', func: 'unMute', args: [] }); post({ event: 'command', func: 'playVideo', args: [] }); }, pause: function () { post({ event: 'command', func: 'pauseVideo', args: [] }); }, close: function () { clearInterval(t); removeEventListener('message', hear); f.remove(); } };
+  }
+  function can() { return !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia); }
+  /* own: this tab, else the person picks the tab. Throws 'no' (said no) or 'deaf' (shared without sound) */
+  async function record(own, tell, max) {
+    var s; try { s = await navigator.mediaDevices.getDisplayMedia(Object.assign({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false }, systemAudio: 'include' }, own ? { preferCurrentTab: true, selfBrowserSurface: 'include' } : { selfBrowserSurface: 'exclude' })); } catch (e) { throw new Error(e.name === 'NotAllowedError' ? 'no' : 'cannot'); }
+    if (!s.getAudioTracks().length) { s.getTracks().forEach(function (t) { t.stop(); }); throw new Error('deaf'); }
+    var c = new AudioContext(), got = [], n = 0, over = false, done, out = new Promise(function (r) { done = r; }), src = c.createMediaStreamSource(s), node = c.createScriptProcessor(4096, 2, 1);
+    node.onaudioprocess = function (e) { if (over) return; var a = e.inputBuffer.getChannelData(0), b = e.inputBuffer.getChannelData(1), o = new Float32Array(a.length), p = 0; for (var i = 0; i < a.length; i++) { o[i] = (a[i] + b[i]) / 2; p = Math.max(p, Math.abs(o[i])); } if (!n && p < 1e-4) return; got.push(o); n += o.length; tell(n / c.sampleRate, p); if (n / c.sampleRate >= max) stop(); };
+    src.connect(node); node.connect(c.destination); await c.resume();
+    function stop() { if (over) return; over = true; s.getTracks().forEach(function (t) { t.stop(); }); node.disconnect(); src.disconnect(); var x = new Float32Array(n), p = 0; got.forEach(function (g) { x.set(g, p); p += g.length; }); var sr = c.sampleRate; c.close(); done(n ? wav(x, sr) : null); }
+    s.getTracks().forEach(function (t) { t.onended = stop; }); return { stop: stop, file: out };
+  }
+  function wav(x, sr) { var b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b); function w(p, s) { for (var i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)); } w(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, x.length * 2, true); for (var i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true); return new Blob([b], { type: 'audio/wav' }); }
+  return { read: read, player: player, can: can, record: record };
+})();
+</script>
+<script>
+{
+const $ = i => document.getElementById(i), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const P = { idle: ['Tomgang', '#4fb3ff', 'Bilen står stille uten gass. Jevn brumming, minst ett sekund.', 6], pull: ['Drag', '#ff4b5c', 'Full gass i ett gir. Start når gassen trykkes, slutt rett før sperra.', 14], limit: ['Turtallssperre', '#ffd23f', 'Motoren hakker på toppen. Bare hakkingen.', 5], shift: ['Giring', '#c58bff', 'Fra gassen slippes til gassen er på igjen, for eksempel andre til tredje.', 1.6], lift: ['Slipper gassen', '#5fd38a', 'Turtallet faller uten gass.', 6] }, K = Object.keys(P);
+const WAY = [['1 Ekte turtall', 'Tonen følger turtallet helt. Det opptaket mangler nederst, blir strukket.', 0], ['2 Bare opptaket', 'Ingenting strekkes. Tonen endrer seg så mye som i videoen din.', 1], ['3 Midt imellom', 'Litt av begge.', .5]];
+let A = null, mark = {}, info = {}, sure = {}, draw = false, hist = [], now = -1, busy = false, act = 'idle', view = [0, 1], way = 1, vol = { idle: 1, pull: 1, limit: 1, shift: 1, lift: 1 }, bass = 0, lys = 0, C = null, N = null, LO, HI, OUT, sleep = 0, state = {}, url = '', part = 0, sending = 0; const sim = new RevSim(), say = t => { $('say').textContent = t; };
+
+/* ---- lyd */
+let ready = null; const boot = () => ready || (ready = boot1());
+async function boot1() {
+  C = new AudioContext(); C.suspend(); OUT = C.createGain(); LO = C.createBiquadFilter(); LO.type = 'lowshelf'; LO.frequency.value = 160; HI = C.createBiquadFilter(); HI.type = 'highshelf'; HI.frequency.value = 2600; const top = C.createDynamicsCompressor(); top.threshold.value = -3; top.ratio.value = 20; top.attack.value = .002; LO.connect(HI).connect(top).connect(OUT).connect(C.destination);
+  const code = 'var PullCore=' + PullCore.toString() + ';registerProcessor("pull",class extends AudioWorkletProcessor{constructor(){super();this.n=0;this.port.onmessage=e=>{const m=e.data;if(m.clips)this.c=new PullCore(sampleRate,m.clips,m.opt);if(m.opt&&this.c&&!m.clips)this.c.options(m.opt);if(m.set&&this.c)this.c.set(m.set)}}process(i,o){const a=o[0][0];if(this.c){this.c.process(a,a.length);if(++this.n%12==0)this.port.postMessage(this.c.state())}return true}});';
+  try { await Promise.race([C.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))), new Promise((_, no) => setTimeout(no, 4000))]); N = new AudioWorkletNode(C, 'pull', { numberOfInputs: 0, outputChannelCount: [1] }); N.port.onmessage = e => { state = e.data; }; N.connect(LO); N.send = m => N.port.postMessage(m); }
+  catch (e) { let c = null; N = C.createScriptProcessor(2048, 0, 1); N.onaudioprocess = v => { const a = v.outputBuffer.getChannelData(0); if (c) { c.process(a, a.length); state = c.state(); } }; N.connect(LO); N.send = m => { if (m.clips) c = new PullCore(C.sampleRate, m.clips, m.opt); else if (m.opt && c) c.options(m.opt); if (m.set && c) c.set(m.set); }; }
+}
+const opt = () => ({ warp: WAY[way][2], vol });
+function clips() {
+  const o = {}; let g = 1; const ref = mark.pull || mark.idle || Object.values(mark)[0]; if (!ref) return o; let s = 0, n = 0; for (let i = Math.floor(ref[0] * A.sr); i < ref[1] * A.sr; i++) { s += A.x[i] ** 2; n++; } g = Math.min(40, (mark.pull ? .2 : .09) / Math.sqrt(s / Math.max(1, n) + 1e-9));
+  for (const k of K) if (mark[k] && !(info[k] && info[k].skip)) { const q = A.x.slice(Math.floor(mark[k][0] * A.sr), Math.floor((k === 'pull' && info[k] ? Math.min(mark[k][1], mark[k][0] + info[k].end) : mark[k][1]) * A.sr)); for (let i = 0; i < q.length; i++) q[i] *= g; o[k] = { pcm: q, rate: A.sr, rpm: info[k] && info[k].rpm || null }; } return o;
+}
+function look(k) {                                            // hører etter om delen passer der den er satt
+  const [a, b] = mark[k], n = b - a, r = { text: 'Passer' }; if (k === 'pull' || k === 'lift') { const d = k === 'pull' ? 1 : -1, t = trackRevs(A.x.subarray(Math.floor(a * A.sr), Math.floor(b * A.sr)), A.sr, d), keepN = d > 0 ? trimPull(t.f) : t.f.length, f = oneWay(t.f.slice(0, keepN), d), top = d > 0 ? f[Math.max(0, f.length - 14)] : f[0], low = d > 0 ? f[0] : f[f.length - 1]; r.rpm = f.map(v => v / top * 8400); r.low = low / top * 8400; r.end = keepN * .01;
+    if (t.clear < .3) r.text = 'Usikker: hører ikke turtallet tydelig. Er det musikk, prat eller vind der?'; else if (top / low < 1.2) { r.text = d > 0 ? 'Turtallet stiger lite her. Ta med mer av draget.' : 'Turtallet faller nesten ikke her, så delen er ikke i bruk. Ta med mer.'; if (d < 0) r.skip = true; } }
+  else if (k === 'idle' && n < .8) r.text = 'Litt kort. Ta med minst ett sekund.'; else if (k === 'limit' && n < .4) r.text = 'Litt kort. Ta med mer hakking.'; info[k] = r;
+}
+async function send() { await boot(); const c = clips(), q = c.pull && c.pull.rpm; sim.follow(q, q && new PullCore(48000, { pull: c.pull }, opt()).real); N.send({ clips: c, opt: opt() }); if (sim.mode) N.send({ set: sim.out() }); }
+const snap = () => JSON.stringify({ mark, sure, way, vol, bass, lys });
+function step(d) { if (now + d < 0 || now + d >= hist.length) return; now += d; const o = JSON.parse(hist[now]), old = mark; mark = o.mark; sure = o.sure; way = o.way; Object.assign(vol, o.vol); bass = o.bass; lys = o.lys; for (const k of K) if (!mark[k]) delete info[k]; else if (!old[k] || '' + old[k] !== '' + mark[k]) look(k); draw = false; after(); ways(); mix(); tone(); store(); buttons(); say(d < 0 ? 'Angret.' : 'Gjort om.'); }
+function buttons() { $('undo').disabled = now < 1; $('redo').disabled = now >= hist.length - 1; }
+function after() { sim.shiftTime = mark.shift ? clamp(mark.shift[1] - mark.shift[0], .15, 1.6) : .3; parts(); cover(); send(); }
+function changed(k) { delete sure[k]; const m = mark[k]; if (m) { if (m[1] - m[0] < .15) delete mark[k]; else look(k); } else delete info[k]; after(); keep(); }
+
+/* ---- kjøring */
+async function go(m) {
+  if (!A || !mark.idle && !mark.pull) { say('Merk minst tomgang eller et drag først.'); return; } if (m !== 'idle' && !mark.pull) { say('Merk et drag først. Uten det finnes det ingen ekte lyd å bruke når turtallet stiger.'); act = 'pull'; parts(); return; }
+  $('vid').pause(); await boot(); clearTimeout(sleep); C.resume(); OUT.gain.cancelScheduledValues(C.currentTime); OUT.gain.setTargetAtTime(1, C.currentTime, .02); sim.go(m); modes(); say('');
+}
+function halt() { $('vid').pause(); sim.stop(); modes(); $('gas').classList.remove('down'); if (!C) return; OUT.gain.cancelScheduledValues(C.currentTime); OUT.gain.setTargetAtTime(0, C.currentTime, .02); clearTimeout(sleep); sleep = setTimeout(() => { N && N.send({ set: { rpm: 0, throttle: 0, cut: false, shift: false } }); setTimeout(() => { if (!sim.mode) C.suspend(); }, 60); state = {}; }, 150); }
+function modes() { for (const m of ['all', 'dyno', 'idle']) $('m-' + m).setAttribute('aria-pressed', sim.mode === m); }
+let was = 0; function frame(t) { const dt = Math.min(.05, (t - was) / 1000 || 0); was = t; if (sim.mode) { const r = sim.step(dt); if (N) N.send({ set: sim.out() }); if (r) { halt(); if (r === 'quiet') say('Motoren stoppet av seg selv etter 20 sekunder uten gass.'); } }
+  $('rpm').firstChild.data = Math.round(sim.rpm / 10) * 10; const w = state.w || {}; for (const k of K) { const e = $('p-' + k); if (e) e.classList.toggle('now', !!sim.mode && (w[k] || 0) > .4); } if (A) line(w); requestAnimationFrame(frame); }
+
+/* ---- tidslinje */
+let pic = null; const TL = $('tl'), span = () => view[1] - view[0], tx = (t, w) => (t - view[0]) / span() * w, xt = (x, w) => view[0] + x / w * span();
+function spectro() {
+  const w = Math.max(50, Math.min(1000, TL.clientWidth)), h = 160, N2 = 1024, st = Math.max(1, Math.round(A.sr / 5500)), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h), co = new Float32Array(N2 / 2), si = new Float32Array(N2 / 2), re = new Float32Array(N2), ii = new Float32Array(N2); for (let i = 0; i < N2 / 2; i++) { co[i] = Math.cos(2 * Math.PI * i / N2); si[i] = -Math.sin(2 * Math.PI * i / N2); }
+  const V = new Float32Array(w * h); let mx = -99; for (let x = 0; x < w; x++) { const o = Math.round(xt(x, w) * A.sr - N2 / 2 * st); for (let i = 0; i < N2; i++) { let s = 0; for (let j = 0; j < st; j += 2) s += A.x[o + i * st + j] || 0; re[i] = s / st * 2 * (.5 - .5 * Math.cos(2 * Math.PI * i / N2)); ii[i] = 0; }
+    for (let i = 1, j = 0; i < N2; i++) { let b = N2 >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { const q = re[i]; re[i] = re[j]; re[j] = q; } } for (let L = 2; L <= N2; L *= 2) { const H = L / 2, s = N2 / L; for (let a = 0; a < N2; a += L) for (let m = 0; m < H; m++) { const c = co[m * s], d = si[m * s], u = a + m, v = u + H, e = re[v] * c - ii[v] * d, f = re[v] * d + ii[v] * c; re[v] = re[u] - e; ii[v] = ii[u] - f; re[u] += e; ii[u] += f; } }
+    for (let y = 0; y < h; y++) { const hz = 25 * Math.pow(60, y / h), b = hz / (A.sr / st) * N2, k = b | 0, m = Math.hypot(re[k], ii[k]) * (1 - b + k) + Math.hypot(re[k + 1], ii[k + 1]) * (b - k), v = Math.log(m + 1e-5) + y / h * 1.2; V[y * w + x] = v; if (v > mx) mx = v; } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = clamp(1 - (mx - V[y * w + x]) / 5.5, 0, 1), p = ((h - 1 - y) * w + x) * 4; im.data[p] = 18 + 237 * v ** 1.3; im.data[p + 1] = 18 + 215 * v ** 2; im.data[p + 2] = 18 + 150 * v ** 3.2; im.data[p + 3] = 255; } g.putImageData(im, 0, 0); pic = c;
+}
+function line(w) {
+  const r = window.devicePixelRatio || 1, W = TL.clientWidth, H = TL.clientHeight; if (W < 20) return; if (TL.width !== Math.round(W * r)) { TL.width = Math.round(W * r); TL.height = Math.round(H * r); spectro(); } const g = TL.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); if (!pic) spectro(); g.drawImage(pic, 0, 0, W, H); g.font = '600 14px Barlow,sans-serif'; g.textBaseline = 'top';
+  for (const k of K) { const m = mark[k]; if (!m) continue; const a = tx(m[0], W), b = tx(m[1], W); g.globalAlpha = k === act ? .34 : .16; g.fillStyle = P[k][1]; g.fillRect(a, 0, b - a, H); g.globalAlpha = 1; g.fillRect(a, 0, b - a, 6); g.fillRect(a - 1, 0, 3, H); g.fillRect(b - 1, 0, 3, H); if (b - a > 54) { g.save(); g.beginPath(); g.rect(a, 0, b - a - 2, H); g.clip(); g.fillStyle = '#121212cc'; g.fillRect(a + 4, 10, g.measureText(P[k][0]).width + 10, 22); g.fillStyle = '#fff'; g.fillText(P[k][0], a + 9, 13); g.restore(); }
+    if (info[k] && info[k].rpm && info[k].text === 'Passer') { const f = info[k].rpm; g.beginPath(); f.forEach((v, i) => g.lineTo(a + (b - a) * Math.min(1, info[k].end / (mark[k][1] - mark[k][0])) * i / (f.length - 1), H - 8 - (v - 800) / 7800 * (H - 60))); g.strokeStyle = '#121212'; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.stroke(); } }
+  const t = sim.mode && state.at && w.pull > .4 ? mark.pull[0] + state.at / A.sr : $('vid').currentTime, x = tx(t, W); g.fillStyle = '#fff'; g.fillRect(x - 1, 0, 2, H);
+}
+const pt = e => { const r = TL.getBoundingClientRect(); return [xt(clamp(e.clientX - r.left, 0, r.width), r.width), span() / r.width]; }; let dr = null;
+const put = (k, a, b) => { const mx = P[k][3]; if (a > b) [a, b] = [b, a]; mark[k] = [clamp(a, 0, A.T), clamp(Math.min(b, a + mx), 0, A.T)]; };
+function grab(t, p) {                                          // hva ligger under musa: kant, firkant eller tomt
+  const o = [act, ...K.filter(k => k !== act)].filter(k => mark[k]); if (draw || !o.length) return { k: act, make: t }; for (const k of o) { if (Math.abs(t - mark[k][0]) < 8 * p) return { k, fix: mark[k][1] }; if (Math.abs(t - mark[k][1]) < 8 * p) return { k, fix: mark[k][0] }; }
+  const q = mark[act] ? o.find(k => t > mark[k][0] && t < mark[k][1]) : null; return q ? { k: q, move: t - mark[q][0], n: mark[q][1] - mark[q][0] } : { k: act, make: t };
+}
+TL.onpointerdown = e => { if (busy) return; const [t, p] = pt(e); TL.setPointerCapture(e.pointerId); dr = grab(t, p); dr.t0 = t; dr.p = p; dr.was = mark[dr.k] && mark[dr.k].slice(); if (dr.k !== act) { act = dr.k; parts(); } };
+TL.onpointermove = e => { const [t, p] = pt(e); if (!dr) { if (A) { const g = grab(t, p); TL.style.cursor = g.fix != null ? 'ew-resize' : g.move != null ? 'grab' : 'crosshair'; } return; } if (!dr.go && Math.abs(t - dr.t0) < 5 * dr.p) return; dr.go = true; const m = P[dr.k][3]; if (dr.move != null) { const a = clamp(t - dr.move, 0, A.T - dr.n); mark[dr.k] = [a, a + dr.n]; } else { const f = dr.fix != null ? dr.fix : dr.make; if (t < f) put(dr.k, Math.max(t, f - m), f); else put(dr.k, f, t); } };
+TL.onpointerup = TL.onpointercancel = () => { if (!dr) return; const d = dr, k = d.k; dr = null; if (!d.go) { $('vid').currentTime = d.t0; return; } draw = false; if (mark[k][1] - mark[k][0] < .15) { if (d.was) mark[k] = d.was; else delete mark[k]; say('Det ble for kort. Dra litt lenger.'); parts(); return; } changed(k); const nx = d.make != null && K.find(q => !mark[q]); say(P[k][0] + ' er merket.' + (nx ? ' Neste: ' + P[nx][0].toLowerCase() + '.' : '') + ' Ble det feil, trykk Angre.'); if (nx) { act = nx; parts(); } };
+function setView(a, n) { n = clamp(n, .5, A.T); a = clamp(a, 0, A.T - n); view = [a, a + n]; pic = null; $('pan').value = A.T > n ? a / (A.T - n) : 0; $('pan').disabled = $('zo').disabled = n >= A.T; }
+TL.addEventListener('wheel', e => { if (!A) return; e.preventDefault(); const [t] = pt(e), n = span() * (e.deltaY > 0 ? 1.25 : .8), q = (t - view[0]) / span(); setView(t - q * clamp(n, .5, A.T), n); }, { passive: false });
+$('zi').onclick = () => setView(view[0] + span() * .25, span() * .5); $('zo').onclick = () => setView(view[0] - span() * .5, span() * 2); $('pan').oninput = e => setView(e.target.value * (A.T - span()), span());
+
+/* ---- deler og valg */
+function parts() {
+  $('parts').innerHTML = K.map(k => `<div class="part ${k === act ? 'on' : ''}" id="p-${k}" style="--c:${P[k][1]}"><h3>${P[k][0]}</h3><p>${P[k][2]}</p><b>${mark[k] ? (mark[k][1] - mark[k][0]).toFixed(1).replace('.', ',') + ' s. ' + (sure[k] == null ? info[k].text : info[k].text !== 'Passer' ? info[k].text : sure[k] < .5 ? 'Usikkert forsøk, hør etter' : 'Gjettet, hør etter') : k === 'pull' ? 'Må merkes' : 'Ikke merket'}</b><div class="row"><button id="b-${k}" aria-pressed="${k === act}">${mark[k] ? 'Merk på nytt' : 'Merk'}</button>${mark[k] ? `<button id="h-${k}">Hør</button><button id="x-${k}">Fjern</button>` : ''}</div></div>`).join('');
+  for (const k of K) { $('b-' + k).onclick = () => { act = k; draw = true; parts(); say('Dra over ' + P[k][0].toLowerCase() + ' på tidslinjen. Eller spill av, og trykk Start her og Slutt her.'); }; if (mark[k]) { $('h-' + k).onclick = () => { halt(); const v = $('vid'); part = mark[k][1]; v.currentTime = mark[k][0]; v.play(); }; $('x-' + k).onclick = () => { delete mark[k]; delete info[k]; act = k; changed(k); say(P[k][0] + ' er fjernet. Angre henter den tilbake.'); }; } }
+}
+function cover() { const i = info.pull; $('cover').textContent = !mark.pull ? 'Merk et drag først.' : i.low > 2600 ? `Draget ditt dekker ${Math.round(i.low / 100) * 100} til 8400 o/min. Under det mangler ekte lyd, og da skiller de tre måtene seg. Et drag som starter på lavere turtall låter bedre.` : 'Draget ditt dekker nesten hele turtallet, så de tre måtene blir ganske like.'; }
+function ways() { $('ways').innerHTML = WAY.map((q, i) => `<button id="w-${i}" aria-pressed="${i === way}"><b>${q[0]}</b>${q[1]}</button>`).join(''); WAY.forEach((q, i) => { $('w-' + i).onclick = () => { way = i; ways(); send(); keep(); if (!sim.mode) go('all'); }; }); }
+function mix() { const L = [...K.map(k => ['v-' + k, P[k][0], vol[k], 0, 1.6, v => { vol[k] = v; }, v => Math.round(v * 100) + ' %']), ['bass', 'Bass', bass, -18, 12, v => { bass = v; }, v => v + ' dB'], ['lys', 'Lyse toner', lys, -24, 12, v => { lys = v; }, v => v + ' dB']]; $('mix').innerHTML = L.map(q => `<label class="s"><span>${q[1]}<b id="o-${q[0]}">${q[6](q[2])}</b></span><input type="range" id="${q[0]}" min="${q[3]}" max="${q[4]}" step="${q[4] > 2 ? 1 : .01}" value="${q[2]}"></label>`).join(''); for (const q of L) $(q[0]).oninput = e => { const v = +e.target.value; q[5](v); $('o-' + q[0]).textContent = q[6](v); tone(); clearTimeout(sending); sending = setTimeout(() => { if (N && q[0][1] === '-') N.send({ opt: opt() }); keep(); }, 60); }; }
+function tone() { if (!C) return; LO.gain.setTargetAtTime(bass, C.currentTime, .02); HI.gain.setTargetAtTime(lys, C.currentTime, .02); }
+function keep() { const s = snap(); if (hist[now] !== s) { hist = hist.slice(0, now + 1); hist.push(s); if (hist.length > 100) hist.shift(); now = hist.length - 1; } buttons(); store(); }
+function store() { try { if (A) localStorage.setItem('motor-video', JSON.stringify({ n: A.name, T: A.T, mark, sure, way, vol, bass, lys })); } catch (e) {} }
+
+async function guess() {
+  if (!A || busy) return; busy = true; halt(); say('Lytter gjennom opptaket og gjetter hva som er hva.'); await new Promise(f => setTimeout(f, 60)); const o = autoMark(A.x, A.sr); mark = {}; info = {}; sure = {}; for (const k of K) if (o.marks[k] && o.marks[k][1] - o.marks[k][0] > .15) { mark[k] = [clamp(o.marks[k][0], 0, A.T), clamp(o.marks[k][1], 0, A.T)]; sure[k] = o.sure[k]; look(k); if (k === 'lift' && info[k].skip) { delete mark[k]; delete sure[k]; delete info[k]; } }
+  busy = false; act = K.find(k => !mark[k]) || 'pull'; draw = false; after(); keep(); const no = K.filter(k => !mark[k]).map(k => P[k][0].toLowerCase()), un = K.filter(k => mark[k] && sure[k] < .5).map(k => P[k][0].toLowerCase());
+  say(no.length === 5 ? 'Fant ingen motor å gjette på. Merk delene selv.' : 'Dette er et forsøk.' + (un.length ? ' Usikker på: ' + un.join(', ') + '.' : '') + (no.length ? ' Fant ikke: ' + no.join(', ') + '.' : '') + ' Trykk Hør på hver del, og dra i firkantene hvis noe er feil.');
+}
+$('guess').onclick = guess; $('undo').onclick = () => step(-1); $('redo').onclick = () => step(1); $('clear').onclick = () => { halt(); mark = {}; info = {}; sure = {}; act = 'idle'; after(); keep(); say('Alle merker er borte. Angre henter dem tilbake.'); };
+
+/* ---- fil */
+const WHY = { mute: n => 'Det er ingen lyd i ' + n + '. Slå på lyd i skjermopptakeren, og ta opp på nytt.', codec: n => 'Nettleseren kan ikke lese lydformatet i ' + n + '. Lagre filen som MP4 med AAC-lyd, eller som MP3.', none: n => 'Kunne ikke lese ' + n + '. Det må være en video eller lydfil, for eksempel MP4, MOV, MKV eller MP3.', long: n => n + ' er for lang. Klipp den ned til under 10 minutter.' };
+async function add(file, name, marks) {
+  if (busy) return; busy = true; halt(); say('Leser ' + name + (file.size > 1e6 ? ' (' + Math.round(file.size / 1e6) + ' MB)' : '') + ' ...'); let got;
+  try { await boot(); got = await ReadSound.get(file, C, say); if (got.T < .5) throw { why: 'none' }; } catch (e) { busy = false; if (C && !sim.mode) C.suspend(); say((WHY[e.why] || WHY.none)(name)); return; }
+  busy = false; if (!sim.mode) C.suspend(); A = got; A.name = name; hist = []; now = -1; sure = {}; draw = false;
+  mark = {}; info = {}; let old = null; try { old = JSON.parse(localStorage.getItem('motor-video')); } catch (e) {} if (marks) Object.assign(mark, marks); else if (old && old.n === name && Math.abs(old.T - A.T) < .05) { mark = old.mark || {}; sure = old.sure || {}; way = clamp(old.way | 0, 0, 2); Object.assign(vol, old.vol); bass = +old.bass || 0; lys = +old.lys || 0; }
+  for (const k of K) if (mark[k]) look(k); act = K.find(k => !mark[k]) || 'pull'; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(file); $('vid').src = url; $('vid').load(); $('drop').hidden = true; $('work').hidden = false; setView(0, A.T); after(); ways(); mix(); tone(); const has = Object.keys(mark).length; if (has) { keep(); say(marks ? 'Eksempelet bruker den laget motoren fra spillet, ikke en ekte bil. Trykk Hele turen, og se hvilken del som spilles.' : 'Merkene dine fra sist er på plass. Trykk Gjett på nytt hvis du vil ha et nytt forsøk.'); } else { keep(); await guess(); }
+  if (got.cut) say($('say').textContent + ' Bare starten av opptaket er med, fordi det er så langt.');
+}
+$('file').onchange = e => { const f = e.target.files[0]; if (f) add(f, f.name); e.target.value = ''; }; addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+function take(d) { const f = d.files[0]; if (f) add(f, f.name || 'filen'); else { const v = LinkSound.read(d.getData('text/uri-list') || d.getData('text/plain')); if (v) { $('link').value = v.url; link(v); } } } addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); take(e.dataTransfer); }); addEventListener('paste', e => { if (e.target.id === 'link') setTimeout(() => { const v = LinkSound.read($('link').value); if (v) link(v); }); else take(e.clipboardData); });
+
+/* ---- lenke */
+const HOME = 'https://krille940.github.io/ProsjektTurbo/motorlyd/', here = !/claude/.test(location.hostname) && location.protocol !== 'null:' && self === top; let pl = null, rc = null, own = true;
+function shut() { if (rc) { const q = rc; rc = null; q.drop = true; q.stop(); } if (pl) pl.close(); pl = null; $('rec').hidden = true; $('yt').textContent = ''; $('lv').firstChild.style.width = 0; }
+function step2(h, t, b) { $('rh').textContent = h; $('rt').textContent = t; $('rb').textContent = b; $('rb').hidden = !b; }
+function other(v, why) { own = false; if (pl) pl.close(); pl = null; $('yt').textContent = ''; $('rec').className = 'none'; $('ro').hidden = false; $('ro').href = v.url; step2(why, 'Trykk Åpne videoen, spol til rett før bilen starter, og sett den på pause. Gå tilbake hit, og trykk Ta opp. Velg fanen med videoen, og slå på «Del også lyden». Spill så av videoen.', 'Ta opp'); }
+function link(v) {
+  if (busy) return; if (!v) { say('Det der er ikke en lenke. Kopier adressen til videoen, og lim den inn.'); return; } halt(); shut(); own = true; $('rec').hidden = false; $('rec').className = ''; $('ro').hidden = true; say('');
+  if (!here) { $('rec').className = 'none'; $('ro').hidden = !HOME; $('ro').href = HOME + '#' + encodeURIComponent(v.url); $('ro').textContent = 'Åpne med lenken'; step2('Lenker virker på den nye siden', HOME ? 'Denne siden får ikke vise YouTube. Trykk knappen, så åpnes det samme verktøyet med videoen din.' : 'Denne siden får ikke vise YouTube.', ''); return; }
+  if (!LinkSound.can()) { $('rec').className = 'none'; step2('Åpne siden i Chrome eller Edge', 'Denne nettleseren lar ikke siden ta opp lyd.', ''); return; }
+  if (!v.id) { other(v, 'Denne videoen må åpnes i egen fane'); return; }
+  pl = LinkSound.player($('yt'), v, m => { if (m.bad != null && !rc) other(v, 'Denne videoen får ikke vises her'); if (m.end && rc) rc.stop(); });
+  step2('Ta opp lyden fra videoen', 'Spol til rett før bilen starter. Trykk Ta opp, og så Del når nettleseren spør. Videoen starter av seg selv. Trykk Ferdig når du har fått med det du vil ha.', 'Ta opp');
+}
+$('lg').onclick = () => link(LinkSound.read($('link').value)); $('link').onkeydown = e => { if (e.key === 'Enter') $('lg').click(); }; $('rx').onclick = shut;
+$('rb').onclick = async () => {
+  if (rc) { rc.stop(); return; } $('rb').disabled = true; const p0 = pl; let q;
+  try { q = await LinkSound.record(own, (t, p) => { $('rh').textContent = 'Tar opp: ' + Math.floor(t) + ' sekunder'; $('lv').firstChild.style.width = Math.min(100, p * 110) + '%'; }, 300); }
+  catch (e) { $('rb').disabled = false; say(e.message === 'deaf' ? 'Lyden ble ikke med. Trykk Ta opp igjen, velg fanen, og slå på «Del også lyden» før du trykker Del.' : e.message === 'no' ? 'Opptaket startet ikke. Trykk Ta opp igjen, og så Del.' : 'Denne nettleseren får ikke ta opp lyd. Åpne siden i Chrome eller Edge.'); return; }
+  rc = q; $('rb').disabled = false; $('rb').textContent = 'Ferdig'; $('rh').textContent = 'Venter på lyd'; say(''); if (p0) p0.play(); const f = await q.file; if (q.drop) return; rc = null; if (!f) { shut(); say('Det kom ingen lyd fra videoen. Sjekk at den ikke er dempet, og prøv igjen.'); return; } shut(); add(f, 'opptaket fra lenken');
+};
+if (location.hash.length > 9) { const v = LinkSound.read(decodeURIComponent(location.hash.slice(1))); if (v) { $('link').value = v.url; link(v); } }
+$('demo').onclick = async () => { try { const r = await fetch('example.mp3'); if (!r.ok) throw 0; add(await r.blob(), 'eksempel', {"idle":[0.6,3.45],"pull":[3.85,7.1],"shift":[7.25,7.45],"limit":[10.6,12.05],"lift":[12.2,15.05]}); } catch (e) { say('Fikk ikke hentet eksempelet. Last siden på nytt, og prøv igjen.'); } };
+const v = $('vid'); v.onplay = () => { if (sim.mode) { part = 0; sim.stop(); modes(); C && C.suspend(); } $('play').textContent = 'Pause'; }; v.onpause = () => { part = 0; $('play').textContent = 'Spill av'; }; setInterval(() => { if (part && v.currentTime >= part) v.pause(); }, 20); $('play').onclick = () => v.paused ? v.play() : v.pause();
+let st0 = null; $('in').onclick = () => { st0 = v.currentTime; say(P[act][0] + ' starter her. Trykk Slutt her når den er ferdig.'); }; $('ut').onclick = () => { if (st0 == null || v.currentTime - st0 < .15) { say('Trykk Start her først, litt tidligere i videoen.'); return; } const k = act; put(k, st0, v.currentTime); st0 = null; draw = false; changed(k); say(P[k][0] + ' er merket.'); const nx = K.find(q => !mark[q]); if (nx) { act = nx; parts(); } };
+for (const m of ['all', 'dyno', 'idle']) $('m-' + m).onclick = () => sim.mode === m ? halt() : go(m); $('stop').onclick = halt; $('hold').oninput = e => { sim.hold = +e.target.value; $('o-hold').textContent = sim.hold; if (sim.mode !== 'hold') go('hold'); };
+const press = async d => { if (d && sim.mode !== 'idle') await go('idle'); sim.gas = d && sim.mode ? 1 : 0; $('gas').classList.toggle('down', !!sim.gas); }; let held = false; const down = async () => { held = true; await press(1); if (!held) press(0); }, up = () => { held = false; press(0); };
+$('gas').onpointerdown = e => { $('gas').setPointerCapture(e.pointerId); down(); }; $('gas').onpointerup = $('gas').onpointercancel = up; $('gas').oncontextmenu = e => e.preventDefault(); addEventListener('keydown', e => { if (e.target.id === 'link') return; if (e.key === 'Escape') halt(); else if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) { e.preventDefault(); if (A) step(e.key.toLowerCase() === 'y' || e.shiftKey ? 1 : -1); } else if (e.key.toLowerCase() === 'w' && !e.repeat && !e.ctrlKey && !e.metaKey) down(); else if ((e.key === ' ' || e.key === 'Enter') && e.target === $('gas') && !e.repeat) down(); }); addEventListener('keyup', e => { if (e.key.toLowerCase() === 'w' || (e.key === ' ' || e.key === 'Enter') && e.target === $('gas')) up(); }); addEventListener('blur', () => { if (held) up(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) halt(); });
+$('copy').onclick = async () => { const t = 'Motorlyd: måte ' + WAY[way][0] + '\n' + JSON.stringify({ volum: Object.fromEntries(K.map(k => [P[k][0], Math.round(vol[k] * 100)])), bass, lys }); try { await navigator.clipboard.writeText(t); $('copied').textContent = 'Kopiert. Lim det inn i chatten.'; } catch (e) { $('copied').textContent = t; } };
+ways(); requestAnimationFrame(frame);
+}
+</script></body></html>
