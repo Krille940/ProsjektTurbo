@@ -2198,10 +2198,9 @@ const tyreCurve = (s, C = 1.45) => Math.sin(C * Math.atan(Math.tan(Math.PI / 2 /
 const AID = { burn: true, steer: 1, abs: true, tc: true };
 /* MER EKTE KJØRING (01.01.2027). Hver ting har en bryter i PHY (wear.js, og Physics test i testversjonen): 31 vekt på fjærene, 32 gassen styrer grepet, 33 turboen drar i rattet, 34 bakenden kan løsne.
  * LIFT = hvor lite bilen må bremses av motoren før bakenden er lett (før 4, lavere kommer tidligere). REAR = hvor mye grep bak som da blir borte (før .2). Gir man gass igjen, kommer vekten og grepet bak tilbake. FAR = hvor langt forhjulene kan dreies i høy fart med kontroller, KEY med tastatur (før .65).
- * ROLL = grep bak som blir borte mens karosseriet velter over fra side til side. TUG = hvor mye av forhjulenes grep turboen kan dra rattet med, NA = det samme uten turbo.
+ * ROLL = grep bak som blir borte mens karosseriet velter over fra side til side.
  * UP, UP2, DOWN = hvor fort foten går ned og opp på tastatur (per sekund), sakte i den øverste delen, så korte slipp gir halv gass. TRIG = finere start på avtrekkeren. (anslag) */
-// GEAR: hvor mye turboen drar i rattet i 1., 2., 3., 4. og 5. gir (01.01.2027: nesten ikke i de lave, litt skummelt i 4. og 5.). 1 er hele draget i TUG. 5. gir har høyt tall fordi hjulene nesten ikke spinner der. TOP: mer enn dette drar den aldri
-const FEEL = { LIFT: 2.5, REAR: .22, FAR: .95, KEY: .8, ROLL: .2, TUG: .6, NA: .2, GEAR: [0, .1, .1, .1, .6, 1.6], TOP: .3, UP: 9, UP2: 2.2, DOWN: 5, TRIG: 1.35 };
+const FEEL = { LIFT: 2.5, REAR: .22, FAR: .95, KEY: .8, ROLL: .2, TUG: .45, NA: .15, GEAR: [0, .1, .1, .1, 1, 1.25], LEN: 85, BUMP: .5, TOP: .75, SHOW: .35, UP: 9, UP2: 2.2, DOWN: 5, TRIG: 1.35 };
 /* ABS på hvert hjul. front og rear = hvor mye hjulet får gli før bremsen begynner å slippe, band = hvor fort den slipper helt.
  * Bakhjulene holdes godt under beste grep (SX), så de har grep igjen sidelengs, slik bremsefordelingen gjør på en ekte bil. Før slapp ABS først ved .15, og aldri mer enn til en fjerdedel av kraften:
  * da låste det lette bakhjulet seg likevel, og bakenden gled ut når man bremset hardt fra 200 og svingte. Målt i physics/bremser.md. (anslag) */
@@ -2276,6 +2275,22 @@ function shift(c, dir, clutch) {
   return true;
 }
 
+/* TURBOEN DRAR I RATTET (torque steer), bygd på nytt 01.01.2027 etter hvordan det er på en ekte forhjulstrekker med mye kraft:
+ * Hvert forhjul drar i rattet hele tiden. Er kreftene like, merkes det ikke. Ulike drivaksler gjør at bilen oftest drar mot samme side, og sperra og ujevn vei flytter kraften fra hjul til hjul.
+ * Derfor holder draget samme retning et stykke (LEN meter, litt ulikt hver gang), og så napper det over i et nytt. Det vokser med turbotrykket, er borte når man slipper gassen eller girer, og kommer tilbake med et napp.
+ * Før gikk draget i bølger fra side til side. Da jevnet det seg ut av seg selv, så man merket nesten ingenting og trengte ikke å styre imot.
+ * TUG = hvor sterkt (andel av grepet foran), NA = det samme uten turbo (andel av TUG), GEAR = 1. til 5. gir (: nesten ikke i de tre første, merkes godt i 4. og 5.), BUMP = hvor mye humper napper, TOP = taket, SHOW = hvor mye rattet i bilen dreier seg når det napper. (anslag) */
+function torqueSteer(c, inp, dt) {
+  const F = FEEL, E = EK9; c.way += Math.abs(c.vx) * dt; let to = 0;
+  if (PHY[33] && c.gear > 0 && !inp.clutch && c.shT <= 0 && c.vx > 4) {
+    const n = Math.floor(c.way / F.LEN), q = k => { const a = Math.sin(k * 127.1 + 31.7) * 43758.5453; return a - Math.floor(a); }, u = c.way / F.LEN - n, side = q(n) < .66 ? 1 : -1, j = inp.hill && inp.hill.bump || inp.bump || EVEN;
+    const push = smooth(.45, .95, c.thr) * (E.turbo ? F.NA + (1 - F.NA) * (c.boost || 0) : F.NA) * (.7 + .3 * smooth(.1, .6, Math.max(c.kap[0], c.kap[1]) / SX)) * (F.GEAR[c.gear] || 0) * (1 - .7 * HELP.level);
+    to = clamp(push * (F.TUG * side * (.6 + .4 * q(n + .5)) * (1 + .6 * Math.exp(-u * 7)) + F.TUG * F.BUMP * clamp((j[0] - j[1]) / 1500, -1, 1)), -F.TOP, F.TOP);
+  }
+  c.tug += (to - c.tug) * Math.min(1, dt * 9);
+}
+const steerShown = c => c.steer * 5 + c.tug * FEEL.SHOW; // rattet i bilen, med nappet fra turboen
+
 /* inp: {thr, brk, steer (-1..1), hand, clutch, hill}. surface(x, z) gir navn på underlaget.
  * hill = bakken der bilen er: g0 stigning framover, g1 stigning mot høyre, load hvor tung bilen er (1 = vanlig). Uten hill er veien flat */
 const FLAT = { g0: 0, g1: 0, load: 1 }, EVEN = [0, 0, 0, 0]; // bump = ekstra vekt på hvert dekk fra humper (N), fra RIDE i road.js
@@ -2286,8 +2301,7 @@ function stepCar(c, inp, dt, surface) {
   if (!self) c.thr += (inp.thr * kg - c.thr) * Math.min(1, dt * 14);
   else if (inp.analog) c.thr += (Math.pow(inp.thr, FEEL.TRIG) - c.thr) * Math.min(1, dt * 14);
   else c.thr = clamp(c.thr + clamp(inp.thr - c.thr, -FEEL.DOWN * dt, (c.thr < .45 ? FEEL.UP : FEEL.UP2) * dt), 0, 1);
-  // Momentstyring: er forhjulene nær grensa for grepet på full gass, drar drivkraften i rattet. Siden skifter med veien, litt oftere mot høyre. Slipper man gassen eller girer, er det borte
-  c.way += Math.abs(c.vx) * dt; const pull = PHY[33] && c.gear > 0 && !inp.clutch && c.shT <= 0 && c.vx > 4 ? smooth(.1, .6, Math.max(c.kap[0], c.kap[1]) / SX) * smooth(.4, .95, c.thr) * (E.turbo ? FEEL.NA + (FEEL.TUG - FEEL.NA) * (c.boost || 0) : FEEL.NA) * (FEEL.GEAR[c.gear] || 0) * (1 - .7 * HELP.level) * clamp(.3 + .8 * Math.sin(c.way / 21) + .4 * Math.sin(c.way / 8.3 + 1), -1, 1) : 0, tugTo = clamp(pull, -FEEL.TOP, FEEL.TOP); c.tug += (tugTo - c.tug) * Math.min(1, dt * 9);
+  torqueSteer(c, inp, dt);
   c.brk += (inp.brk * kb - c.brk) * Math.min(1, dt * 12);
   if (E.turbo) { const to = c.thr > .2 ? 1 : 0; c.boost = (c.boost || 0) + (to - (c.boost || 0)) * Math.min(1, dt / E.turbo.lag / (to ? 1 : 1.7)); } const grab = E.turbo ? Math.max(1, E.turbo.grab) : E.power;
   const hill = inp.hill || FLAT, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), jolt = hill.bump || inp.bump || EVEN, mu0 = [], drag = []; let tb = E.tyre ? 0 : 1; // tb: bremsene tar så hardt som dekkene tåler (tyres.js)
@@ -3153,7 +3167,7 @@ const cabinParts = () => {
   return { key: Gfx.mesh(k.v), ...HEADUNIT.parts() }; // dashbordet og resten er i interior.js
 };
 function drawCabin(add, base) {
-  add(M.steer, M4.chain(base, M4.move(.42, .90, -.37), M4.rz(-.42), M4.rx(car.steer * 5 + (SHAKE.on ? SHAKE.w : 0))));
+  add(M.steer, M4.chain(base, M4.move(.42, .90, -.37), M4.rz(-.42), M4.rx(steerShown(car) + (SHAKE.on ? SHAKE.w : 0))));
   add(M.key, M4.chain(base, M4.move(.495, .745, -.155), M4.rx(eng.crank > 0 ? 1.5 : eng.on || BLOW.on ? 1 : 0)));
   const rs = M4.mul(base, INTERIOR.STACK), [kv, kc] = HEADUNIT.SEAT; RADIO.turned += (RADIO.turn - RADIO.turned) * .25;
   add(M.knob, M4.chain(rs, M4.move(...kv), M4.rx(-2.3 + RADIO.vol * 4.6))); add(M.knobCh, M4.chain(rs, M4.move(...kc), M4.rx(RADIO.turned * .52))); if (RADIO.on) { if (mode === 'car') HEADUNIT.paint(time, radioWords(), !MUSIC.state); add(M.radioOn, rs); }
@@ -11831,7 +11845,7 @@ function drawMe(items, base, dt) {
       const q = HELD.mesh(), h = holdPose(), c = Math.abs(Math.cos(HELD.turn)), n = Math.abs(Math.sin(HELD.turn)), X = (q.hi[0] - q.lo[0]) * HELD.s / 2, Z = (q.hi[2] - q.lo[2]) * HELD.s / 2, w = clamp(Z * c + X * n, .04, .27), p = M4.pt(invert(B), [h.x, h.y + Math.min(.12, (q.hi[1] - q.lo[1]) * HELD.s * .45), h.z]); for (const s of [-1, 1]) A[s > 0 ? 1 : 0] = [handAt(s, [p[0] - .02, p[1], p[2] + s * w], [.15, 1, 0], [-1, .15, s * .15], 'flat', k), 'flat'];
     }
   } else if (mode === 'car') {
-    m = sitAt(sel, HELMET.eye || HEAD.car, .12); B = base; const d = car.steer * 5 + (SHAKE.on ? SHAKE.w : 0);
+    m = sitAt(sel, HELMET.eye || HEAD.car, .12); B = base; const d = steerShown(car) + (SHAKE.on ? SHAKE.w : 0);
     // Hendene følger rattet. Svinger man mye, glir rattet videre gjennom hendene. Den som går opp stopper først, så den ikke dekker målerne
     const slip = (a, L) => Math.abs(a) < L * .6 ? a : Math.sign(a) * L * (.6 + .4 * Math.tanh((Math.abs(a) / L - .6) / .4));
     // Høyre hånd går til girspaken når man girer eller holder clutchen, og til låret når man ser mot midtkonsollen
@@ -17036,7 +17050,7 @@ const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.o
 /* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, klokka i Options */
 RINGTUNING.RIMPICK = false; PHYTEST.start();
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes and tyres. Everything is free here.'), physicsCard = open('Physics test', 'pt_34', 'physicsTest', 'Turn the driving physics on and off. Everything is on from the start, and that is harder.'), common = () => [tuningCard, physicsCard, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 16:51', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 17:00', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
@@ -17068,7 +17082,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798818719410', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798819239912', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
