@@ -16708,7 +16708,7 @@ const engineCard = (id, t, app, sub, d) => ({ t, app, sub, d, bc: 'ok', get badg
 const engines = () => { const T = TURBO.T[0]; return [engineCard('', 'NA', 'engB16', 'No turbo', 'The normal engine, without a turbo.'), engineCard(T.id, 'Turbo', 'engB16T', TURBO.peak(T) + ' hp', 'The same engine with a turbo. Much faster, and harder to drive.')]; };
 const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.on ? 'Night ' : 'Day ') + clockText(); }, bc: 'ok', d: 'Change between day and night.', act: toggleNight };
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Change tyres, size, rims, brakes and differential. Everything is free here.'), common = () => [open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls'), nightCard];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 15:50', tabs: [['Nürburgring', [raceCard, ringCard, ...engines(), tuningCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 15:58', tabs: [['Nürburgring', [raceCard, ringCard, ...engines(), tuningCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, tuningCard, ...engines(), toStart, ...common()]]] });
 /* Turbo har sine egne kort, så den er tatt ut av Tuning. Options og Controls viser bare det som gjelder banen */
 { const t = MENUS.ringTuning, o = MENUS.options, c = MENUS.controls; MENUS.ringTuning = () => { const d = t(); d.tabs = d.tabs.filter(q => q[0] !== 'Turbo'); return d; };
@@ -16724,9 +16724,18 @@ requestAnimationFrame(() => setTimeout(bootTest, 30));
 // En ny versjon skal ikke laste siden på nytt mens noen spiller. Den kommer når spilleren trykker F5. Er fristen satt til nå ved publisering, kommer den med en gang
 try { window.claude?.hot?.accept?.(u => { if (u.deadline?.now) u.restart(); else u.defer(); }); } catch {}
 
+/* Nettleseren slipper ikke ut lyd før man har klikket eller trykket en tast på siden. Den som bare bruker kontroller, har kanskje ikke gjort det ennå.
+ * Da sier spillet det, og både motoren og radioen starter ved første klikk */
+let woke = -9999; for (const k of ['radioVol', 'radioCh', 'radio']) { const c = CABIN[k].click; CABIN[k].click = () => { if (performance.now() - woke > 600) c(); }; } // klikket som slår på lyden, skal ikke også skru av radioen
+const noTouch = () => !!AC && AC.state !== 'running' && !!navigator.userActivation && !navigator.userActivation.hasBeenActive, tellClick = () => toast('Click once with the mouse to turn on the sound.');
+for (const n of ['pointerdown', 'pointerup', 'keydown']) addEventListener(n, () => { if (!AC || noTouch()) return; if (AC.state === 'suspended') AC.resume(); if (MUSIC.held) { MUSIC.held = false; woke = performance.now(); if (MUSIC.on && !MUSIC.el) MUSIC.begin(); } }, true);
+{ const p = play; play = function () { p.apply(this, arguments); setTimeout(() => { if (playing && noTouch()) tellClick(); }, 900); }; }
+/* Velger man en kanal i menyen, skrur radioen seg på. Før måtte man også finne knotten i bilen */
+{ const m = MUSIC.menu; MUSIC.menu = function () { const d = m.call(this); for (const q of d.tabs[0][1]) { const a = q.act; q.act = () => { RADIO.on = true; RADIO.chShow = time; a(); }; } return d; }; }
+
 // Noen nettsider stopper ekte radio. Da spiller delfinene videre, og skjermen sier det som det er når man bytter kanal
 document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^default-src/.test(e.effectiveDirective || e.violatedDirective) || MUSIC.blocked) return; MUSIC.blocked = true; MUSIC.stopSource(); clearTimeout(MUSIC.wait); MUSIC.state = ''; RADIO.chShow = time; });
-{ const live = MUSIC.live, words = radioWords; MUSIC.live = function (c, plain) { if (this.blocked) { this.state = ''; clearTimeout(this.wait); return; } live.call(this, c, plain); };
+{ const live = MUSIC.live, words = radioWords; MUSIC.live = function (c, plain) { if (this.blocked) { this.state = ''; clearTimeout(this.wait); return; } if (noTouch()) { this.held = true; this.state = 'CLICK FOR SOUND'; clearTimeout(this.wait); tellClick(); return; } live.call(this, c, plain); };
   radioWords = function () { const w = words(); return w && w.b && MUSIC.blocked && !MUSIC.ch().mine ? { ...w, b: 'NOT ON THIS PAGE' } : w; }; }
 </script>
 </body></html>
