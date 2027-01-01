@@ -2196,7 +2196,7 @@ const tyreCurve = (s, C = 1.45) => Math.sin(C * Math.atan(Math.tan(Math.PI / 2 /
 
 /* Hjelp til spilleren. steer 1 = ny styring, 0 = den gamle */
 const AID = { burn: true, steer: 1, abs: true, tc: true };
-/* MER EKTE KJØRING (01.01.2027). Hver ting har en bryter i PHY (wear.js, Options > Car physics): 31 vekt på fjærene, 32 gassen styrer grepet, 33 turboen drar i rattet, 34 bakenden kan løsne.
+/* MER EKTE KJØRING (01.01.2027). Hver ting har en bryter i PHY (wear.js, og Physics test i testversjonen): 31 vekt på fjærene, 32 gassen styrer grepet, 33 turboen drar i rattet, 34 bakenden kan løsne.
  * LIFT = hvor lite bilen må bremses av motoren før bakenden er lett (før 4, lavere kommer tidligere). REAR = hvor mye grep bak som da blir borte (før .2). Gir man gass igjen, kommer vekten og grepet bak tilbake. FAR = hvor langt forhjulene kan dreies i høy fart med kontroller, KEY med tastatur (før .65).
  * ROLL = grep bak som blir borte mens karosseriet velter over fra side til side. TUG = hvor mye av forhjulenes grep turboen kan dra rattet med, NA = det samme uten turbo.
  * UP, UP2, DOWN = hvor fort foten går ned og opp på tastatur (per sekund), sakte i den øverste delen, så korte slipp gir halv gass. TRIG = finere start på avtrekkeren. (anslag) */
@@ -7164,7 +7164,7 @@ const MENUS = {
   "Grandma's house": () => ({ title: 'Grandma', tabs: [['Talk', [{ t: 'Say hello', pic: 'grandma', act() { UI.say('Grandma: Hello, dear! Have you eaten today?'); } }]], ['Mission', [lock('Mission coming soon', 'grandma', 'Mission coming soon.')]]] }),
   'Your project car': () => ({ title: 'Project car', tabs: [['Build', [lock('Engine', 'block', 'Building the car comes to 3D later.'), lock('Body', 'door', 'Building the car comes to 3D later.'), lock('Wheels', 'wheel', 'Building the car comes to 3D later.')]]] }),
   start: () => ({ title: 'ProsjektTurbo', tabs: [['3D test', [{ t: 'Play', pic: 'vHome', act: play }, { t: 'Nürburgring', pic: 'ring', d: 'The whole Nordschleife with real corners and hills. 20.7 km.', act: () => TRACK.enter() }, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')]]] }),
-  pause: () => ({ title: 'Paused', esc: 'Continue', tabs: [['Game', [...(TRACK.on ? [open('Tuning', 'car', 'ringTuning', 'Change tyres, rims, brakes, differential and turbo. Everything is free here.'), { t: 'Back to the map', pic: 'keys', d: 'Leave the track.', act: () => TRACK.leave() }] : [{ t: 'Nürburgring', pic: 'ring', d: 'The whole Nordschleife with real corners and hills. 20.7 km.', act: () => TRACK.enter() }]), { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.on ? 'Night ' : 'Day ') + clockText(); }, bc: 'ok', d: 'Change between day and night.', act: toggleNight }, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')]]] }),
+  pause: () => ({ title: 'Paused', esc: 'Continue', tabs: [['Game', [...(TRACK.on ? [open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes, tyres and rims. Everything is free here.'), { t: 'Back to the map', pic: 'keys', d: 'Leave the track.', act: () => TRACK.leave() }] : [{ t: 'Nürburgring', pic: 'ring', d: 'The whole Nordschleife with real corners and hills. 20.7 km.', act: () => TRACK.enter() }]), { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.on ? 'Night ' : 'Day ') + clockText(); }, bc: 'ok', d: 'Change between day and night.', act: toggleNight }, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')]]] }),
   options: () => ({ title: 'Options', tabs: [['Options', [open('Audio', 'speaker', 'audio'), open('Car radio', 'speaker', 'radio', 'Put your own songs on the radio in the Honda.'), open('Menu look', 'look_' + STYLE.look, 'looks'), { t: 'Dashboard shake', pic: 'wheelIn', get badge() { return SHAKE.on ? 'On' : 'Off'; }, bc: 'ok', d: 'The dashboard trembles a little when the front wheels spin.', act: toggleShake }, { t: 'Speed effects', pic: 'ring', get badge() { return SPEED.on ? 'On' : 'Off'; }, bc: 'ok', d: 'Wind, movement in the cabin and a slightly wider view at high speed.', act: toggleSpeed }, { t: 'Driving help', pic: 'wheelIn', get badge() { return helpName(); }, bc: 'ok', d: 'How much the game catches slides for you. Low lets the car slide more like a real one. Medium and High also ease off the throttle for you.', act: nextHelp }, { t: 'Test a turbo', pic: 'turbo', get badge() { return TURBO.test ? 'On' : 'Off'; }, bc: 'ok', d: 'For testing only: a turbo on the Honda you drive.', act() { ESTORE.pics(); UI.push(TURBO.tests()); } }, open('Credits', 'speaker', 'credits')]]] }),
   credits: () => ({ title: 'Credits', pic: 'speaker', keys: [['Nürburgring track', [['Map', '© OpenStreetMap contributors, openstreetmap.org/copyright'], ['Licence', 'Open Database License (ODbL)'], ['Heights', 'EU-DEM. Produced using Copernicus data and information funded by the European Union'], ['Changes', 'Smoothed and simplified. Trees, fences and signs are not from the map']]], ['Starter motor sound', [['Title', 'Toyota Altezza Lexus IS200 1G-FE Cold Start'], ['Made by', 'qopsinonstudios'], ['Source', 'freesound.org/people/qopsinonstudios/sounds/768642'], ['Licence', 'CC BY 4.0: creativecommons.org/licenses/by/4.0'], ['Changes', 'Shortened and edited']]], ['Tractor start sound', [['Title', 'old tractor start rev and stop.mp3'], ['Made by', 'soundmary'], ['Source', 'freesound.org/people/soundmary/sounds/194973'], ['Licence', 'CC BY 4.0: creativecommons.org/licenses/by/4.0'], ['Changes', 'Shortened and edited']]], ['Front loader sound', [['Title', 'hydraulic_lifter_up.mp3'], ['Made by', 'Pachoba'], ['Source', 'freesound.org/people/Pachoba/sounds/435981'], ['Licence', 'CC BY 3.0: creativecommons.org/licenses/by/3.0'], ['Changes', 'Shortened and edited']]], ['Tractor horn sound', [['Title', 'Horn 1'], ['Made by', 'Poyekhali'], ['Source', 'freesound.org/people/Poyekhali/sounds/239031'], ['Licence', 'CC BY 3.0: creativecommons.org/licenses/by/3.0'], ['Changes', 'Shortened, looped and edited']]], ['Tyre sound', [['Title', 'Ford Mustang pulling away on asphalt, tyres screeching'], ['Made by', 'YleArkisto'], ['Source', 'freesound.org/people/YleArkisto/sounds/454747'], ['Licence', 'CC BY 4.0: creativecommons.org/licenses/by/4.0'], ['Changes', 'Shortened, noise removed and edited']]]] }),
   looks: () => ({ title: 'Menu look', tabs: [['Styles', Object.keys(LOOKS).map(k => styleCard('look', k, LOOKS[k]))]] }),
@@ -8864,7 +8864,7 @@ const RACELAP = { step: .4, turbo: 'AAD4+AUAWgH4+AUAsgL5+AUAQAX++AUAzQcJ+QUAbgoh
 const RACE = {
   on: false, t: 0, wait: 0, done: false, gap: 0, prog: 0, SIDE: 1.8, MY: 1.2, // meter til venstre og høyre for midten ved start
   /* Innspillingen: for hvert step sekund er det [mm framover siden forrige, mm til høyre for midten, vinkel mot veien i 1/10000] */
-  TIME: ['9:00', '7:55'], lap: -1, get fast() { return EK9.turbo ? 1 : 0; },
+  TIME: ['9:00', '7:55'], lap: -1, get fast() { TURBO.tick(); return EK9.turbo ? 1 : 0; }, // tick: turboen må være på plass også når løpet starter rett fra menyen
   load() {
     const k = this.fast; if (this.lap === k) return; this.lap = k; const b = Uint8Array.from(atob(k ? RACELAP.turbo : RACELAP.d), c => c.charCodeAt(0)), a = new Int16Array(b.buffer), n = this.n = a.length / 3; this.s = new Float64Array(n); this.o = new Float64Array(n); this.a = new Float64Array(n); let s = 0;
     for (let i = 0; i < n; i++) { s += a[i * 3] / 1000; this.s[i] = s / RING.ds; this.o[i] = a[i * 3 + 1] / 1000; this.a[i] = a[i * 3 + 2] / 1e4; } // s = punkter langs banen fra startplassen
@@ -11302,9 +11302,9 @@ const GSND = {
 /* ================= LYD AV KANTSTEIN =================
  * Brummingen når hjulene går over de rød-hvite kantene på Nürburgring (underlaget 'kerb' i road.js). Før var kantene stille.
  * valgte nummer 1 Tette riller på audio/velg-kant.html 01.01.2027. Tallene i SET er fra siden, og lyden lages i audio/kerb-sound.js.
- * Lyden følger farten og hvor tungt hvert hjul står på kanten. VOL er styrken når motoren har turbo og uten, så forholdet til motorlyden er som på siden */
+ * Lyden følger farten og hvor tungt hvert hjul står på kanten. VOL er styrken når motoren har turbo og uten. Med .44 druknet lyden i motoren på full gass (målt 01.01.2027). Nå ligger den 7 til 8 dB over motoren på full gass, og omtrent som på siden ellers */
 const KSND = {
-  STYLE: '1', VOL: [.44, 1], SET: { vol: 1, pitch: .3, uneven: 1, drone: { vol: 3.15, tone: .73, hp: 30, lp: 16000 }, thump: { vol: 2.1, tone: .55, hp: 20, lp: 11800 }, tyre: { vol: .25, tone: 1, hp: 20, lp: 16000 }, rattle: { vol: .45, tone: 1, hp: 20, lp: 16000 } },
+  STYLE: '1', VOL: [1.1, 1.4], SET: { vol: 1, pitch: .3, uneven: 1, drone: { vol: 3.15, tone: .73, hp: 30, lp: 16000 }, thump: { vol: 2.1, tone: .55, hp: 20, lp: 11800 }, tyre: { vol: .25, tone: 1, hp: 20, lp: 16000 }, rattle: { vol: .45, tone: 1, hp: 20, lp: 16000 } },
   g: null, out: null, live: false,
   make() {
     const c = AC, l = c.createDynamicsCompressor(); l.threshold.value = -3; l.ratio.value = 20; l.attack.value = .001; // samme topp som på siden
@@ -11927,7 +11927,7 @@ const CLOSET = {
     return this.set[i] = o;
   },
   /* Lages litt om litt mens en meny er åpen, så skjermen åpner med en gang og kjøringen aldri hakker */
-  warm() { if (this.done) return; if (playing && !UI.open) return void setTimeout(() => this.warm(), 1500); if (this.set.length < this.OUT.length) this.make(this.set.length); else return void this.get(); setTimeout(() => this.warm(), 120); },
+  warm() { if (this.done) return; if (!Gfx.gl || playing && !UI.open) return void setTimeout(() => this.warm(), 1500); if (this.set.length < this.OUT.length) this.make(this.set.length); else return void this.get(); setTimeout(() => this.warm(), 120); },
   get() {
     if (this.done) return this.done; while (this.set.length < this.OUT.length) this.make(this.set.length); const W = this.W, H = this.H, D = .62, S = this.set, mod = [0, 1, 2].map(() => new Geo());
     // legger et plagg inn i skapet. at = der midten av overkanten (hang) eller underkanten kommer
@@ -13976,14 +13976,15 @@ const FLY = {
 };
 
 /* ================= TUNING PÅ NÜRBURGRING =================
- * Escape på banen > Tuning: dekk, størrelse, felger, bremser, differensial og turbo. Alt er gratis å prøve her (01.01.2027).
+ * Escape på banen > Tuning: motor (med differensial), fjæring, bremser, dekk (med størrelse) og felger. Alt er gratis å prøve her (01.01.2027).
+ * Testversjonen på lenken har ikke felger: RIMPICK settes til false der, og bilen får originalfelgene.
  * Hjulene og bremsene på banen huskes for seg (prosjektturbo-ring-wheels). Det man eier, pengene og hjulene hjemme endres ikke: home er det bilen har hjemme, og settes på igjen når man drar.
  * Kjøper man dekk eller felger på telefonen mens man er på banen, gjelder det også hjemme. Turboen er den samme som under Options > Test a turbo.
  * Differensial: bare på banen. Utvekslingen (EK9.final) gjelder alle gir, så turtall, lyd, trekkraft og money shift følger med. Race gir 60 km/t mer før sperra i 5. gir: 251 -> 311 km/t.
  * Målt på flat vei: turbo 246 -> 302 km/t. Uten turbo er luftmotstanden for stor, og toppfarten blir omtrent som før (234 og 230). Vil man ha mer eller mindre: endre final under. Lavere tall gir høyere fart og litt tregere drag.
  * Nye felger i RIMS.list og nye dekk i TYRES kommer med av seg selv. */
 const RINGTUNING = {
-  home: null, KEY: 'prosjektturbo-ring-wheels',
+  home: null, KEY: 'prosjektturbo-ring-wheels', RIMPICK: true,
   DIFF: { std: { final: EK9.final, n: 'Original differential', sub: 'Quick acceleration', d: 'The differential the car came with. 5th gear is full at about 250 km/h.' }, race: { final: 3.55, n: 'Race differential', sub: '60 km/h more in 5th gear', d: 'Longer gears. With the turbo the car reaches about 300 km/h. It pulls a little slower from low speed. Without the turbo the car is too weak to go faster with it.' } }, diff: 'std',
   setDiff(k) { this.diff = k; EK9.final = this.DIFF[k].final; topSpeed = 0; },
   store() { try { localStorage.setItem(this.KEY, JSON.stringify({ rim: RIMS.on, tyre: TYRES.on, brake: BRAKES.on, diff: this.diff, susp: SUSP.on })); } catch (e) { } },
@@ -13994,21 +13995,24 @@ const RINGTUNING = {
   pickSusp(k) { const n = this.SPRING[k][0]; if (k === SUSP.on) return UI.say(n + ': already on the car.'); this.setSusp(k); this.store(); blip(660, .1, .05, 'triangle', 990); UI.say(n + ': on the car now.'); },
   put(rim, tyre, brake = BRAKES.on) { const t = tyre !== TYRES.on; RIMS.on = rim; TYRES.on = tyre; BRAKES.on = brake; BRAKES.force(); topSpeed = 0; M.wheel = RIMS.mesh(); delete Pics.done.car; if (t) for (const q in RIMS.list) delete Pics.done['rim_' + q]; },
   pick(rim, tyre, n, brake = BRAKES.on) { if (rim === RIMS.on && tyre === TYRES.on && brake === BRAKES.on) return UI.say(n + ': already on the car.'); if (brake !== BRAKES.on) CHAS.bt.fill(20); this.put(rim, tyre, brake); this.store(); blip(660, .1, .05, 'triangle', 990); UI.say(n + ': on the car now.'); },
-  enter() { this.home = { rim: RIMS.on, tyre: TYRES.on, brake: BRAKES.on }; try { const s = JSON.parse(localStorage.getItem(this.KEY)); if (s) this.put(RIMS.list[s.rim] ? s.rim : RIMS.on, TYRES.list[s.tyre] ? s.tyre : TYRES.on, BRAKES.list[s.brake] ? s.brake : BRAKES.on); if (s && this.DIFF[s.diff]) this.setDiff(s.diff); if (s && SUSP.list[s.susp]) this.setSusp(s.susp); } catch (e) { } },
+  enter() { this.home = { rim: RIMS.on, tyre: TYRES.on, brake: BRAKES.on }; try { const s = JSON.parse(localStorage.getItem(this.KEY)); if (s) this.put(RIMS.list[s.rim] ? s.rim : RIMS.on, TYRES.list[s.tyre] ? s.tyre : TYRES.on, BRAKES.list[s.brake] ? s.brake : BRAKES.on); if (s && this.DIFF[s.diff]) this.setDiff(s.diff); if (s && SUSP.list[s.susp]) this.setSusp(s.susp); } catch (e) { } if (!this.RIMPICK && RIMS.on !== 'std') { this.put('std', TYRES.on); this.store(); } },
+  /* Motoren: NA eller turbo. dyno: dynografen vises på kortet (turbo.js) */
+  engine(id, t, app, d) { return { t, app, sub: TURBO.run(id).hp[1] + ' hp', dyno: id, d, bc: 'ok', get badge() { return TURBO.test === id ? 'On the car' : ''; }, act() { TURBO.test = id; try { localStorage.setItem('prosjektturbo-turbo', id); } catch (e) { } TURBO.tick(); car.boost = 0; blip(620, .06, .05, 'triangle'); UI.say(t + ' is on the car now.'); } }; },
   leave() { const h = this.home; this.home = null; this.setDiff('std'); this.setSusp('std'); if (h) this.put(h.rim, h.tyre, h.brake); },
   BRAKE: { std: ['Original brakes', 'Came with the car', 'The brakes the car came with. Good for the normal engine. With the turbo they get hot on a hard lap, and then they get weaker.'], red: ['Performance brakes', 'Handle heat', 'Bigger discs and better pads. They bite harder, and stay strong the whole lap. The first stop is only a little shorter, because the tyres decide that.'] },
   GRIP: { worn: ['Less grip', 1, '#e0503c'], std: ['Good grip', 2, '#f3c12f'], slick: ['Most grip on asphalt', 3, '#3fb56b'] },
   SIZE: [['', '15 inch', 'Original', '#8f9aa0', 15], [15, '15 inch wide', 'Most rubber', '#338ced', 15], [16, '16 inch', '', '#e7862c', 16], [17, '17 inch', 'Lowest tyre', '#b45fd0', 17]],
   menu() {
     ESTORE.pics(); const T = () => TYRES.list[TYRES.on], card = (t, pic, sub, on, act, d) => ({ t, pic, sub, d, act, bc: 'ok', get badge() { return on() ? 'On the car' : ''; } });
-    return { title: 'Tuning', sub: 'Everything is free here', tabs: [
-      ['Tyres', Object.keys(TYRES.kinds).map(k => card(TYRES.kinds[k].n, 'rt_' + k, this.GRIP[k][0], () => T().kind === k, () => this.pick(RIMS.on, k + (T().inch || ''), TYRES.kinds[k].n), TYRES.kinds[k].d.replace('Cheap, but about', 'About')))],
-      ['Size', this.SIZE.map(([i, n, sub]) => card(n, 'rt_size' + i, sub, () => (T().inch || '') === i, () => this.pick(RIMS.on, T().kind + i, n)))],
-      ['Rims', Object.keys(RIMS.list).map(k => card(RIMS.list[k].t, 'rim_' + k, '', () => RIMS.on === k, () => this.pick(k, TYRES.on, RIMS.list[k].t)))],
-      ['Brakes', Object.keys(this.BRAKE).map(k => card(this.BRAKE[k][0], 'brake_' + k, this.BRAKE[k][1], () => BRAKES.on === k, () => this.pick(RIMS.on, TYRES.on, this.BRAKE[k][0], k), this.BRAKE[k][2]))],
-      ['Suspension', Object.keys(this.SPRING).map(k => card(this.SPRING[k][0], 'susp_' + k, this.SPRING[k][1], () => SUSP.on === k, () => this.pickSusp(k), this.SPRING[k][2]))],
-      ['Differential', Object.keys(this.DIFF).map(k => card(this.DIFF[k].n, 'diff_' + k, this.DIFF[k].sub, () => this.diff === k, () => this.pickDiff(k), this.DIFF[k].d))],
-      ['Turbo', TURBO.tests().tabs[0][1]]] };
+    const size = this.SIZE.map(([i, n, sub]) => card(n, 'rt_size' + i, sub, () => (T().inch || '') === i, () => this.pick(RIMS.on, T().kind + i, n))), E = TURBO.T[0];
+    const tabs = {
+      Engine: [this.engine('', 'NA', 'engB16', 'The normal engine, without a turbo.'), this.engine(E.id, 'Turbo', 'engB16T', 'The same engine with a turbo. Much faster, and harder to drive.'), ...Object.keys(this.DIFF).map(k => card(this.DIFF[k].n, 'diff_' + k, this.DIFF[k].sub, () => this.diff === k, () => this.pickDiff(k), this.DIFF[k].d))],
+      Suspension: Object.keys(this.SPRING).map(k => card(this.SPRING[k][0], 'susp_' + k, this.SPRING[k][1], () => SUSP.on === k, () => this.pickSusp(k), this.SPRING[k][2])),
+      Brakes: Object.keys(this.BRAKE).map(k => card(this.BRAKE[k][0], 'brake_' + k, this.BRAKE[k][1], () => BRAKES.on === k, () => this.pick(RIMS.on, TYRES.on, this.BRAKE[k][0], k), this.BRAKE[k][2])),
+      Tyres: [...Object.keys(TYRES.kinds).map(k => card(TYRES.kinds[k].n, 'rt_' + k, this.GRIP[k][0], () => T().kind === k, () => this.pick(RIMS.on, k + (T().inch || ''), TYRES.kinds[k].n), TYRES.kinds[k].d.replace('Cheap, but about', 'About'))), { t: 'Tyre size', get pic() { return 'rt_size' + (T().inch || ''); }, get badge() { return size.find(q => q.badge).t; }, bc: 'ok', d: 'Choose between four sizes.', act: () => UI.push({ title: 'Tyre size', sub: 'Everything is free here', tabs: [['Size', size]] }) }],
+      Rims: Object.keys(RIMS.list).map(k => card(RIMS.list[k].t, 'rim_' + k, '', () => RIMS.on === k, () => this.pick(k, TYRES.on, RIMS.list[k].t)))
+    }; if (!this.RIMPICK) delete tabs.Rims;
+    return { title: 'Tuning', sub: 'Everything is free here', tabs: Object.entries(tabs) };
   }
 };
 MENUS.ringTuning = () => RINGTUNING.menu();
@@ -14027,7 +14031,7 @@ MENUS.ringTuning = () => RINGTUNING.menu();
 
 /* ================= VARME OG SLITASJE: MOTOREN =================
  * 01.01.2027: alle 30 typene fra ui-samples/physics-engine.png og physics-car.png skal være i spillet, og skal være lette å ta bort.
- * PHY er bryterne: sett tallet til false, så er den tingen borte. De kan også slås av og på i spillet (Options > Car physics). Bil og hjul (4, 8, 9, 12, 23, 24, 28-30) ligger i chassis.js.
+ * PHY er bryterne: sett tallet til false, så er den tingen borte. I spillet er alt alltid på. Bare kjørefysikken kan skrus av, og bare i testversjonen (Physics test, menus.js). Bil og hjul (4, 8, 9, 12, 23, 24, 28-30) ligger i chassis.js.
  * Skadene bygger seg opp: normal -> varm (nåla) -> lampe -> mindre kraft og hakking -> damp og røyk -> motoren stopper.
  * Kjører man rolig, blir motoren kald igjen. Det som er ødelagt, er ødelagt til det blir reparert.
  *
@@ -14194,7 +14198,7 @@ const WEAR = {
   }
 };
 WEAR.load(); addEventListener('pagehide', () => WEAR.save());
-try { const s = JSON.parse(localStorage.getItem('prosjektturbo-phy')); for (const k in s || {}) if (k in PHY) PHY[k] = !!s[k]; } catch (e) { }
+try { localStorage.removeItem('prosjektturbo-phy'); } catch (e) { } // gamle valg fra Options > Car physics gjelder ikke lenger: alt er på
 
 /* ---------- Koblinger til resten av spillet ---------- */
 { const pt = PCAR.tick, pd = PCAR.draw, dt_ = DMG.tick, dh = DMG.hit, dr = DMG.repair, fix = BLOW.fix, up = CLUSTER.update, { enter, leave } = TRACK, W = WEAR;
@@ -14320,12 +14324,6 @@ const CARE = {
   wrap('Car workshop', d => { const t = tab(d, 'Services'), b = t[1].findIndex(it => it.t === 'Brake service'); d.title = 'Reception'; if (b >= 0) t[1][b] = buy('Brake service', 2900, 'brake', { service: 1, done: 'Brake service: done. Paid 2 900 kr.' }); if (PHY[7]) t[1].push(buy('Clutch service', 4200, 'w_clutchN', { service: 1, done: 'Clutch service: done. Paid 4 200 kr.' })); t[1].push(...CARE.more());
     for (const it of t[1]) { if (it.price) it.word = 'Order'; const f = CARE.SERVICE[it.t]; if (!f) continue; const act = it.act; it.d = { 'Engine service': 'Repairs the engine, and changes oil and spark plugs.', 'Brake service': 'New brake pads and discs.', 'Clutch service': 'A new clutch.' }[it.t] || it.d; it.act = function () { if (!CARE.up()) return UI.say(CARE.NEED, 1); if (it.t === 'Engine service') { const S = WEAR.S; if (CARE.engPart()) return UI.say(S.dead + ' Fit another one first, under Engine.', 1); if (!BLOW.on && !S.dead && S.hurt < .01 && !S.money && S.oil > .9 && S.plugs > .9) return UI.say('The engine does not need it now.'); } const w = wallet; act.call(it); if (wallet < w) { f(); WEAR.save(); } }; }
     d.tabs.unshift(...CARE.desk()); });
-  /* Options: bryterne */
-  const N = ['', 'Engine heat', 'Steam', 'Coolant leak', 'Hot brakes', 'Hot tyres', 'Glowing turbo', 'Clutch wear', 'Brake wear', 'Damaged tyres', 'Old oil', 'Worn spark plugs', 'Worn wheel bearings', 'Hard downshift', 'Money shift', 'Long on the limiter', 'Less power and hiccups', 'Coloured smoke', 'Out of fuel', 'Wheelspin and slides', 'Gravel and mud', 'Body lean', 'Bent wheel', 'Flat tyre', 'Wet road', 'Dents', 'Parts fall off', 'Broken glass', 'Dirty car', 'Rust', 'Wind and wing', 'Weight on the springs', 'You control the grip', 'Turbo pulls the wheel', 'Rear end can slide'];
-  MENUS.physics = () => { const c = i => ({ t: N[i], pic: 'phy_' + i, get badge() { return PHY[i] ? 'On' : 'Off'; }, get bc() { return PHY[i] ? 'ok' : 'bad'; }, act() { PHY[i] = !PHY[i]; try { const o = {}; for (const k in PHY) if (!PHY[k]) o[k] = 0; localStorage.setItem('prosjektturbo-phy', JSON.stringify(o)); } catch (e) { } blip(620, .06, .05, 'triangle'); UI.say(N[i] + (PHY[i] ? ' is on.' : ' is off.')); } }), L = Object.keys(PHY).map(Number).filter(i => CARE.READY(i)); return { title: 'Car physics', tabs: [['Engine', L.filter(i => i < 4 || i > 5 && i < 8 || i > 9 && i < 12 || i > 12 && i < 19).map(c)], ['Car', L.filter(i => i === 4 || i === 5 || i === 8 || i === 9 || i === 12 || i > 18).map(c)]] }; };
-  CARE.READY = i => i < 4 || i === 6 || i === 7 || i === 10 || i === 11 || i > 12 && i < 19; // tallene som har en bryter som virker
-  for (let i = 1; i < 35; i++) Pics.spec['phy_' + i] = () => ({ view: 1, draw: x => { x.fillStyle = i < 19 ? '#3a464d' : '#33474a'; x.fillRect(0, 0, 720, 400); x.fillStyle = ['#e5404f', '#dfe6e8', '#39b56a', '#ff6a2b', '#f0b429', '#ff6a2b'][i % 6]; x.beginPath(); x.arc(360, 180, 120, 0, 7); x.fill(); x.fillStyle = '#12181b'; x.font = '700 130px Bahnschrift, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i, 360, 188); } });
-  wrap('options', d => { d.tabs[0][1].splice(6, 0, open('Car physics', 'phy_1', 'physics', 'Turn heat, wear and damage on or off, one by one.')); });
   /* Klikk på bilen ute. Ingen meny og ingen tall, bare det man kan gjøre der og da */
   const T = PCAR.targets; PCAR.targets = function (m) {
     const L = T.call(this, m), q = L.find(t => t.l.startsWith('Honda Civic Type R EK9')); if (!q || TRACK.on || BLOW.on) return L; const S = WEAR.S, i = S.flat.findIndex(v => v > 0), home = CHAS.home(), can = CARE.FUEL.find(t => CARE.have(t) > 0);
@@ -14453,7 +14451,6 @@ const CHAS = {
   newTyres() { const S = WEAR.home, v = this.full(); S.tyre = [v, v, v, v]; S.flat = [0, 0, 0, 0]; S.spare = 0; WEAR.told.tyre = 0; WEAR.save(); }
 };
 /* ---------- Kortene hos mekanikeren og på bensinstasjonen ---------- */
-CARE.READY = () => true;
 CARE.wheels = function () {
   const S = () => WEAR.S, L = [];
   if (PHY[9]) L.push({ t: 'New tyres, same kind', get pic() { return 'tyre_' + TYRES.on; }, get badge() { return CARE.seen('tyre') ? CARE.pct(CARE.val('tyre')) : '?'; }, get bc() { return CARE.seen('tyre') ? CARE.bc(CARE.val('tyre')) : 'mid'; }, get price() { return TYRES.list[TYRES.on].price; }, d: 'Driving does not wear them. Hard crashes do. Four are fitted at once.', act: () => { const p = TYRES.list[TYRES.on].price; if (!CARE.up()) return UI.say(CARE.NEED, 1); if (Math.max(...[0, 1, 2, 3].map(i => CHAS.bad(i))) < .03 && !S().flat.some(v => v > 0)) return UI.say('The tyres are fine.'); if (wallet < p) return UI.say(`You need ${p - wallet} kr more.`, 1); wallet -= p; CHAS.newTyres(); CARE.sound(); UI.say(`New tyres are on the car. Paid ${p} kr.`); } });
@@ -16729,6 +16726,58 @@ const GRADIO = {
   targets = () => [...t(), ...G.targets()]; ZOOM.by = function (v) { if (mode === 'walk' && near && near.wheel && !mapOn && !UI.open) return near.wheel(-v / .08); return zb.call(this, v); };
   SOLID.push([G.SX - .24, G.SZ - .22, G.SX + .24, G.SZ + .22]); TOPS.push([G.SX - .24, G.SZ - .22, G.SX + .24, G.SZ + .22, .54], [G.X - .23, G.Z - .11, G.X + .23, G.Z + .11, G.Y + .194]); }
 
+/* ================= MENYENE UNDER ESCAPE =================
+ * 01.01.2027: motorfysikk, varme, slitasje og skader er alltid på, og kan ikke skrus av i menyen. Bryterne finnes fortsatt i koden (PHY i wear.js).
+ * PHYTEST: ruta Physics test. Den finnes bare i testversjonen på lenken (deling/src/test.js kaller PHYTEST.start()). Der skrur man kjørefysikken av og på. Alt er på fra start, og valget huskes (prosjektturbo-phy-test).
+ * Ny bryter: legg den til i LIST med fane, navn og hva som skjer når den er på og av, og tegn et bilde under. */
+const PHYTEST = {
+  KEY: 'prosjektturbo-phy-test',
+  LIST: {
+    31: ['Main', 'Weight on the springs', 'The weight moves when you brake, turn and lift off. Off: the car feels flat and steady.'],
+    32: ['Main', 'You control the grip', 'Too much throttle makes the front wheels spin and push wide. Off: the game eases off for you.'],
+    33: ['Main', 'Turbo pulls the wheel', 'With the turbo, full throttle pulls the car to one side. Off: it goes straight.'],
+    34: ['Main', 'Rear end can slide', 'The rear steps out if you lift off in a corner. Off: the rear stays in place more.'],
+    19: ['More', 'Wheelspin and slides', 'The tyres can lose their grip on the road. Off: much more grip.'],
+    20: ['More', 'Slippery grass and gravel', 'Less grip beside the road. Off: almost like driving on the road.'],
+    21: ['More', 'Body lean', 'The body leans in corners and under braking. Off: it stays level. Only the look changes.'],
+    4: ['More', 'Hot brakes', 'The brakes get weaker when they are very hot. Off: they are always strong.'],
+    5: ['More', 'Hot tyres', 'The tyres lose grip when they get too hot. Off: heat does not matter.']
+  },
+  ids() { return Object.keys(this.LIST).map(Number); },
+  start() { for (const i of this.ids()) PHY[i] = true; try { const s = JSON.parse(localStorage.getItem(this.KEY)); for (const i of this.ids()) if (s && s[i] === 0) PHY[i] = false; } catch (e) { } },
+  save() { const o = {}; for (const i of this.ids()) if (!PHY[i]) o[i] = 0; try { localStorage.setItem(this.KEY, JSON.stringify(o)); } catch (e) { } blip(620, .06, .05, 'triangle'); },
+  all(on) { for (const i of this.ids()) PHY[i] = on; this.save(); UI.say(on ? 'Everything is on. The car is harder to drive.' : 'Everything is off. The car is easier to drive.'); },
+  menu() {
+    const n = () => this.ids().filter(i => PHY[i]).length, N = this.ids().length, c = i => ({ t: this.LIST[i][1], pic: 'pt_' + i, d: this.LIST[i][2], get badge() { return PHY[i] ? 'On' : 'Off'; }, get bc() { return PHY[i] ? 'ok' : 'bad'; }, act: () => { PHY[i] = !PHY[i]; this.save(); UI.say(this.LIST[i][1] + (PHY[i] ? ' is on.' : ' is off.')); } }), tab = k => this.ids().filter(i => this.LIST[i][0] === k).map(c);
+    return { title: 'Physics test', sub: 'On makes the car harder to drive', tabs: [
+      ['Main', [{ t: 'Everything on', pic: 'pt_on', sub: 'Harder', bc: 'ok', get badge() { return n() === N ? 'In use' : ''; }, d: 'Turns on everything on both pages. The car is harder to drive, and more like a real one.', act: () => this.all(true) },
+        { t: 'Everything off', pic: 'pt_off', sub: 'Easier', bc: 'ok', get badge() { return n() ? '' : 'In use'; }, d: 'Turns off everything on both pages. The car is easier to drive.', act: () => this.all(false) }, ...tab('Main')]],
+      ['More', [...tab('More'), this.help()]]] };
+  },
+  help: () => ({ t: 'Driving help', pic: 'wheelIn', get badge() { return helpName(); }, get bc() { return HELP.level ? 'ok' : 'mid'; }, d: 'How much the game catches slides for you. Medium and High also ease off the throttle for you.', act: nextHelp })
+};
+MENUS.physicsTest = () => PHYTEST.menu();
+/* Options i faste grupper. Noe nytt som ikke står her, havner under Game. Det som bare er for testing, ligger under DEV */
+{ const o = MENUS.options, G = { Game: ['Audio', 'Car radio', 'Menu look', 'Credits'], Driving: ['Driving help', 'Dashboard shake', 'Speed effects', 'Weather'], DEV: ['Test a turbo', 'Reset money'] };
+  MENUS.options = function () { const d = o.apply(this, arguments), all = d.tabs[0][1], dev = d.tabs.slice(1), get = k => G[k].map(t => all.find(q => q.t === t)).filter(Boolean), known = Object.values(G).flat(), T = dev.find(q => q[0] === 'DEV');
+    d.tabs = [['Game', [...get('Game'), ...all.filter(q => !known.includes(q.t))]], ['Driving', get('Driving')], ['DEV', [...get('DEV'), ...(T ? T[1] : [])]], ...dev.filter(q => q !== T)]; return d; }; }
+/* Bildene til Physics test, tegnet i 720 x 400 */
+{ const P = (k, f) => { Pics.spec['pt_' + k] = () => ({ draw: x => { x.lineCap = x.lineJoin = 'round'; f(x); } }); }, A = '#f3c12f', R = '#e0503c', L = '#c9d0d3', D = '#1d2227',
+    ring = (x, X, Y, r, w, c, a = 0, b = 7) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.arc(X, Y, r, a, b); x.stroke(); }, line = (x, c, w, ...p) => { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); p.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke(); }, poly = (x, c, ...p) => { x.fillStyle = c; x.beginPath(); p.forEach(([a, b]) => x.lineTo(a, b)); x.closePath(); x.fill(); },
+    head = (x, c, X, Y, a, s = 30) => { x.save(); x.translate(X, Y); x.rotate(a); poly(x, c, [s, 0], [-s * .7, -s * .8], [-s * .7, s * .8]); x.restore(); },
+    wheel = (x, X, Y, r, c = '#3a4247') => { x.fillStyle = c; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill(); x.fillStyle = L; x.beginPath(); x.arc(X, Y, r * .6, 0, 7); x.fill(); x.fillStyle = D; x.beginPath(); x.arc(X, Y, r * .18, 0, 7); x.fill(); },
+    top = (x, X, Y, a) => { x.save(); x.translate(X, Y); x.rotate(a); x.fillStyle = D; for (const [p, q] of [[-76, -52], [-76, 36], [48, -52], [48, 36]]) x.fillRect(p, q, 36, 16); x.fillStyle = L; x.beginPath(); x.roundRect(-112, -46, 224, 92, 24); x.fill(); x.fillStyle = D; x.beginPath(); x.roundRect(-62, -36, 106, 72, 14); x.fill(); x.fillStyle = L; x.fillRect(-34, -38, 50, 76); x.restore(); };
+  P('on', x => { ring(x, 360, 200, 110, 22, '#3fb56b'); line(x, '#3fb56b', 26, [308, 204], [346, 242], [416, 160]); });
+  P('off', x => { ring(x, 360, 200, 110, 22, R); line(x, R, 26, [284, 276], [436, 124]); });
+  P(31, x => { poly(x, L, [200, 168], [520, 108], [520, 148], [200, 208]); for (const [X, a, n] of [[250, 204, 4], [470, 164, 6]]) for (let i = 0, h = (322 - a) / n; i < n; i++) line(x, A, 13, [X - 34, a + i * h], [X + 34, a + (i + 1) * h]); line(x, '#8f9aa0', 16, [200, 334], [520, 334]); });
+  P(32, x => { line(x, '#8f9aa0', 20, [450, 76], [400, 250]); x.save(); x.translate(372, 250); x.rotate(-.95); x.fillStyle = L; x.beginPath(); x.roundRect(-104, -24, 208, 48, 14); x.fill(); x.fillStyle = D; for (let i = -3; i < 4; i++) x.fillRect(i * 26 - 4, -14, 8, 28); x.restore(); ring(x, 400, 250, 180, 14, A, 2.75, 3.35); head(x, A, 226, 204, -1.3); });
+  P(33, x => { ring(x, 360, 220, 104, 24, L); line(x, L, 22, [262, 220], [458, 220]); line(x, L, 22, [360, 220], [360, 318]); x.fillStyle = L; x.beginPath(); x.arc(360, 220, 30, 0, 7); x.fill(); ring(x, 360, 220, 158, 16, A, -2.2, -.95); head(x, A, 462, 100, .75, 36); });
+  P(34, x => { for (const k of [0, 44]) { x.strokeStyle = '#00000070'; x.lineWidth = 14; x.beginPath(); x.moveTo(150, 120 + k); x.quadraticCurveTo(230, 130 + k, 300, 218 + k); x.stroke(); } top(x, 380, 196, -.5); ring(x, 400, 190, 176, 15, A, 2.25, 2.85); head(x, A, 289, 327, .7); });
+  P(19, x => { wheel(x, 400, 196, 118); for (const [X, Y, r] of [[250, 290, 44], [190, 262, 52], [130, 288, 36], [300, 318, 30]]) { x.fillStyle = '#dfe6e8b0'; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill(); } ring(x, 400, 196, 150, 14, A, -1.2, .2); head(x, A, 544, 238, 1.8); });
+  P(20, x => { wheel(x, 360, 180, 104); for (let i = 0; i < 46; i++) { x.fillStyle = ['#a8987c', '#7d735f', '#c3b79c'][i % 3]; x.beginPath(); x.arc(150 + i * 73 % 430, 288 + i * 37 % 52, 9 + i % 4 * 2, 0, 7); x.fill(); } for (const X of [130, 160, 560, 592]) line(x, '#3fb56b', 9, [X, 340], [X + (X > 300 ? 12 : -12), 270]); });
+  P(21, x => { x.fillStyle = D; x.fillRect(240, 252, 44, 76); x.fillRect(436, 252, 44, 76); x.save(); x.translate(360, 226); x.rotate(.17); poly(x, L, [-86, -116], [86, -116], [122, -36], [-122, -36]); poly(x, D, [-70, -102], [70, -102], [96, -42], [-96, -42]); x.fillStyle = L; x.beginPath(); x.roundRect(-136, -42, 272, 90, 20); x.fill(); x.fillStyle = A; x.fillRect(-120, -22, 46, 22); x.fillRect(74, -22, 46, 22); x.restore(); line(x, '#8f9aa0', 8, [190, 334], [530, 334]); });
+  P(4, x => { const g = x.createRadialGradient(360, 200, 50, 360, 200, 150); g.addColorStop(0, '#8f9aa0'); g.addColorStop(.55, '#e0503c'); g.addColorStop(1, '#ff9a3c'); x.fillStyle = g; x.beginPath(); x.arc(360, 200, 134, 0, 7); x.fill(); x.fillStyle = D; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 6 + (i > 11 ? .26 : 0), q = i > 11 ? 112 : 84; x.beginPath(); x.arc(360 + Math.cos(a) * q, 200 + Math.sin(a) * q, 7, 0, 7); x.fill(); } x.beginPath(); x.arc(360, 200, 46, 0, 7); x.fill(); ring(x, 360, 200, 116, 56, '#338ced', -.5, .5); });
+  P(5, x => { const g = x.createRadialGradient(360, 200, 70, 360, 200, 150); g.addColorStop(0, '#2b3033'); g.addColorStop(1, '#e0503c'); x.fillStyle = g; x.beginPath(); x.arc(360, 200, 138, 0, 7); x.fill(); wheel(x, 360, 200, 90, D); for (const X of [150, 200, 520, 570]) { x.strokeStyle = '#ff9a3c'; x.lineWidth = 12; x.beginPath(); x.moveTo(X, 280); x.bezierCurveTo(X - 40, 230, X + 40, 180, X, 120); x.stroke(); } }); }
 /* ================= SPILLET ================= */
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), SHOT = Q.get('shot');
 const K = {}, P = { x: 105.5, z: 516.2, yaw: 1.2, pitch: -.04, bob: 0 };
@@ -16978,20 +17027,19 @@ const toRing = () => { const a = audio, g = grabMouse; audio = () => null; grabM
 function soundModule(ctx, code) { return ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'application/javascript' }))).catch(() => ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(code))); }
 TRACK.leave = () => { }; PHONE.open = () => { };
 /* Løpet mot den røde bilen starter rett fra menyen: R på tastatur, X på kontroller, eller det første kortet */
-const goRace = () => { play(); RACE.start(); }, raceCard = { t: 'Race the red Honda', pic: 'ring', get d() { return `The red Honda drives a ${RACE.TIME[RACE.fast]} lap beside you${RACE.fast ? '' : ', or 7:55 if you choose Turbo'}. R starts and restarts the race. On a controller: A here, D-pad right while driving.`; }, act: goRace };
+const goRace = () => { play(); RACE.start(); }, raceCard = { t: 'Race the red Honda', pic: 'ring', get d() { return `The red Honda drives a ${RACE.TIME[RACE.fast]} lap beside you${RACE.fast ? '' : ', or 7:55 if you choose Turbo under Tuning'}. R starts and restarts the race. On a controller: A here, D-pad right while driving.`; }, act: goRace };
 const uiDo = UI.do; UI.do = function (a) { return a === 'reset' && this.top.d.race ? goRace() : uiDo.call(this, a); };
-const ringCard = { t: 'Drive Nürburgring', pic: 'ring', d: 'Honda Civic Type R EK9 on the whole Nordschleife, 20.7 km. Esc opens the menu, where you can change tyres, rims and more.', act: () => play() };
+const ringCard = { t: 'Drive Nürburgring', pic: 'ring', d: 'Honda Civic Type R EK9 on the whole Nordschleife, 20.7 km. Esc opens the menu, where you can tune the car and change the physics.', act: () => play() };
 const toStart = { t: 'Back to the start', pic: 'ring', d: 'Puts the car on the start straight and starts the lap time again.', act() { RACE.on = false; BLOW.fix(); RING.reset(); TRACK.place(RING.start); marks.last = null; mode = 'car'; eng.on = true; play(); } };
-/* Turbo eller NA: to store kort. Det grønne merket viser hva bilen har nå. dyno: dynografen vises når kortet er valgt (turbo.js) */
-const engineCard = (id, t, app, d) => ({ t, app, sub: TURBO.run(id).hp[1] + ' hp', dyno: id, d, bc: 'ok', get badge() { return TURBO.test === id ? 'On the car' : ''; }, act() { TURBO.test = id; try { localStorage.setItem('prosjektturbo-turbo', id); } catch (e) { } TURBO.tick(); car.boost = 0; blip(620, .06, .05, 'triangle'); UI.say(t + ' is on the car now.'); } });
-const engines = () => { const T = TURBO.T[0]; return [engineCard('', 'NA', 'engB16', 'The normal engine, without a turbo.'), engineCard(T.id, 'Turbo', 'engB16T', 'The same engine with a turbo. Much faster, and harder to drive.')]; };
 const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.on ? 'Night ' : 'Day ') + clockText(); }, bc: 'ok', d: 'Change between day and night.', act: toggleNight };
-const tuningCard = open('Tuning', 'car', 'ringTuning', 'Change tyres, size, rims, brakes and differential. Everything is free here.'), common = () => [open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls'), nightCard];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 16:29', tabs: [['Nürburgring', [raceCard, ringCard, ...engines(), tuningCard, ...common()]]] });
-MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, tuningCard, ...engines(), toStart, ...common()]]] });
-/* Turbo har sine egne kort, så den er tatt ut av Tuning. Options og Controls viser bare det som gjelder banen */
-{ const t = MENUS.ringTuning, o = MENUS.options, c = MENUS.controls; MENUS.ringTuning = () => { const d = t(); d.tabs = d.tabs.filter(q => q[0] !== 'Turbo'); return d; };
-  MENUS.options = () => { const d = o(); d.tabs = [d.tabs[0]]; d.tabs[0][1] = d.tabs[0][1].filter(q => !/^(Test a turbo|Reset money|Weather)$/.test(q.t)); return d; };
+/* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, klokka i Options */
+RINGTUNING.RIMPICK = false; PHYTEST.start();
+const tuningCard = open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes and tyres. Everything is free here.'), physicsCard = open('Physics test', 'pt_34', 'physicsTest', 'Turn the driving physics on and off. Everything is on from the start, and that is harder.'), common = () => [tuningCard, physicsCard, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')];
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 16:40', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
+/* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
+{ const o = MENUS.options, c = MENUS.controls;
+  MENUS.options = () => { const d = o(), L = k => (d.tabs.find(q => q[0] === k) || [k, []])[1]; d.tabs = [['Options', [...L('Game').filter(q => q.t !== 'Credits'), nightCard, ...L('Driving').filter(q => !/^(Driving help|Weather)$/.test(q.t)), ...L('Game').filter(q => q.t === 'Credits')]]]; return d; };
   MENUS.controls = () => { const d = c(), L = { H: 'Put the car back on the road', R: 'Start the race against the red Honda again', Back: 'Put the car back on the road', 'D-pad right': 'Start the race again' };
     d.keys = d.keys.filter(([h]) => /^(In the car|Controller)$/.test(h)).map(([h, l]) => [h, l.map(([k, n]) => [k, L[k] || n.replace(/ (On foot|In the tractor|At the timber crane):.*$/, '').replace('Steer, or walk', 'Steer')]).filter(([k, n]) => !/project car|tractor|crane|phone|falken|forks/i.test(k + n))]); return d; }; }
 function bootTest() {
@@ -17017,13 +17065,15 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 { const live = MUSIC.live, words = radioWords; MUSIC.live = function (c, plain) { if (this.blocked) { this.state = ''; clearTimeout(this.wait); return; } if (noTouch()) { this.held = true; this.state = 'CLICK FOR SOUND'; clearTimeout(this.wait); tellClick(); return; } live.call(this, c, plain); };
   radioWords = function () { const w = words(); return w && w.b && MUSIC.blocked && !MUSIC.ch().mine ? { ...w, b: 'NOT ON THIS PAGE' } : w; }; }
 
-/* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten beskjed øverst til venstre og ett svakt pling.
+/* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798817397335', seen: '', until: 0, el: null,
-  async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (/^\d{13}$/.test(v) && +v > +this.mine && v !== this.seen) { this.seen = v; this.show(); } } catch (e) { } },
-  show() {
-    if (!this.el) { const e = this.el = document.createElement('div'); e.id = 'news'; e.textContent = 'New version ready. Press F5 when you want it.'; e.style.cssText = 'position:fixed;left:14px;top:14px;z-index:98;pointer-events:none;background:#1b2024d0;color:#fff;padding:6px 12px;border-left:3px solid #f3c12f;border-radius:3px;font-size:14px'; document.body.append(e); setInterval(() => { e.hidden = playing && performance.now() > this.until; }, 300); }
-    this.until = performance.now() + 20000; this.el.hidden = false; if (AC && AC.state === 'running') blip(1320, .35, .03, 'sine');
+const NEWS = { mine: '1798818056100', seen: '', until: 0, el: null,
+  async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
+    /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
+    this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
+  show(at) {
+    if (!this.el) { const e = this.el = document.createElement('div'); e.id = 'news'; e.style.cssText = 'position:fixed;left:14px;top:14px;z-index:98;pointer-events:none;background:#1f8f4ef0;color:#fff;font-weight:600;padding:6px 12px;border-left:3px solid #8df0b0;border-radius:3px;font-size:14px'; document.body.append(e); setInterval(() => { e.hidden = playing && performance.now() > this.until; }, 300); }
+    this.el.textContent = `Version ${at || ''} is ready. Press F5.`.replace('  ', ' '); this.until = performance.now() + 20000; this.el.hidden = false; if (AC && AC.state === 'running') blip(1320, .35, .03, 'sine');
   } };
 if (/\.github\.io$|^127\.0\.0\.1$/.test(location.hostname)) { setInterval(() => NEWS.look(), 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) NEWS.look(); }); }
 </script>
