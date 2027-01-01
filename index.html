@@ -7110,7 +7110,8 @@ function drawDial(g, x, y, q, s) {
  * measure kjører bilen i en usynlig test og brukes bare når spillet prøves ut */
 /* FJÆRING. Vanlig: myk, krenger og svinger litt etter. Speedshop coilovers: velges i Tuning på banen (ring-tuning.js, 01.01.2027).
  * w = hvor fort karosseriet svarer (rad/s), z = dempere (1 = svinger ikke etter), geo = delen av vekten som flytter seg med en gang, soft = hvor mye bakenden løsner når bilen velter over, rear = litt mer grep bak, fordi hjulene står rettere, stiff = fjærene mot humper og i bildet, damp = demperne mot humper, lean = hvor mye raskere og roligere karosseriet beveger seg i bildet, h = tyngdepunktet (m). (anslag) */
-const SUSP = { on: 'std', list: { std: { w: 9.5, z: .32, geo: .25, soft: 1, rear: 0, stiff: 1, damp: 1, lean: [1, 1], h: .5 }, coil: { w: 17, z: .75, geo: .25, soft: .25, rear: .09, stiff: 2.2, damp: 1.9, lean: [1.6, 1.8], h: .48 } } };
+// rear = ekstra grep bak. Coilovers hadde .09, men da sto bakenden bom fast med slicks, så valgte løsere 01.01.2027 (physics/styring.md)
+const SUSP = { on: 'std', list: { std: { w: 9.5, z: .32, geo: .25, soft: 1, rear: 0, stiff: 1, damp: 1, lean: [1, 1], h: .5 }, coil: { w: 17, z: .75, geo: .25, soft: .25, rear: 0, stiff: 2.2, damp: 1.9, lean: [1.6, 1.8], h: .48 } } };
 let topSpeed = 0; try { localStorage.removeItem('prosjektturbo-tune'); } catch (e) { }
 function applyTune() { EK9.power = 1; EK9.rollFront = .53; EK9.susp = SUSP.list[SUSP.on]; EK9.stiff = EK9.susp.stiff; EK9.tau = .09; EK9.h = EK9.susp.h; EK9.gripR = 1.15 + EK9.susp.rear; const q = EK9.bk || { nm: 2010, front: .7 }; EK9.brakeF = q.nm * q.front; EK9.brakeR = q.nm * (1 - q.front); }
 function measure() {
@@ -14049,7 +14050,7 @@ const RINGTUNING = {
   store() { try { localStorage.setItem(this.KEY, JSON.stringify({ rim: RIMS.on, tyre: TYRES.on, brake: BRAKES.on, diff: this.diff, susp: SUSP.on })); } catch (e) { } },
   pickDiff(k) { const n = this.DIFF[k].n; if (k === this.diff) return UI.say(n + ': already on the car.'); this.setDiff(k); this.store(); blip(660, .1, .05, 'triangle', 990); UI.say(n + ': on the car now.'); },
   /* Fjæring: bare på banen. Tallene står i SUSP (tune.js) */
-  SPRING: { std: ['Original suspension', 'Soft and comfortable', 'The suspension the car came with. The body leans, and the rear can step out if you change direction fast.'], coil: ['Speedshop coilovers', 'Stiff', 'Much stiffer springs and dampers. The car leans less, answers faster and keeps its grip better from left to right. You feel more of the bumps.'] },
+  SPRING: { std: ['Original suspension', 'Soft and comfortable', 'The suspension the car came with. The body leans, and the rear can step out if you change direction fast.'], coil: ['Speedshop coilovers', 'Stiff', 'Much stiffer springs and dampers. The car leans less, answers faster and stays calmer from left to right. Lift off in a corner to bring the rear out. You feel more of the bumps.'] },
   setSusp(k) { SUSP.on = k; applyTune(); topSpeed = 0; },
   pickSusp(k) { const n = this.SPRING[k][0]; if (k === SUSP.on) return UI.say(n + ': already on the car.'); this.setSusp(k); this.store(); blip(660, .1, .05, 'triangle', 990); UI.say(n + ': on the car now.'); },
   put(rim, tyre, brake = BRAKES.on) { const t = tyre !== TYRES.on; RIMS.on = rim; TYRES.on = tyre; BRAKES.on = brake; BRAKES.force(); topSpeed = 0; M.wheel = RIMS.mesh(); delete Pics.done.car; if (t) for (const q in RIMS.list) delete Pics.done['rim_' + q]; },
@@ -17101,7 +17102,7 @@ const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.o
 /* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, klokka i Options */
 RINGTUNING.RIMPICK = false; PHYTEST.start();
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes and tyres. Everything is free here.'), physicsCard = open('Physics test', 'pt_34', 'physicsTest', 'Turn the driving physics on and off. Everything is on from the start, and that is harder.'), common = () => [tuningCard, physicsCard, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 17:20', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 17:59', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
@@ -17133,7 +17134,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798820458011', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798822779611', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
