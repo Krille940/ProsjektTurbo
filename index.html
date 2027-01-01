@@ -2204,7 +2204,9 @@ const FEEL = { LIFT: 2.5, REAR: .22, FAR: .95, KEY: .8, ROLL: .2, TUG: .45, NA: 
 /* ABS på hvert hjul. front og rear = hvor mye hjulet får gli før bremsen begynner å slippe, band = hvor fort den slipper helt.
  * Bakhjulene holdes godt under beste grep (SX), så de har grep igjen sidelengs, slik bremsefordelingen gjør på en ekte bil. Før slapp ABS først ved .15, og aldri mer enn til en fjerdedel av kraften:
  * da låste det lette bakhjulet seg likevel, og bakenden gled ut når man bremset hardt fra 200 og svingte. Målt i physics/bremser.md. (anslag) */
-const ABS = { front: .135, rear: .06, band: .03 };
+const ABS = { front: .135, rear: .06, band: .03, turn: .1, fast: .135, loose: .06 };
+/* SVING PÅ BREMSEN (01.01.2027, Flugplatz: bilen gikk rett fram på full brems). Rett fram bremser forhjulene som før. Svinger man, slipper ABS foran tidligere (turn), så dekkene har grep igjen til å svinge.
+ * Mot 195 km/t går den tilbake til vanlig (fast), så bakenden ikke slenger ut når man bremser og svinger brått. loose = grep bak som blir borte når man bremser og svinger samtidig, også det bare i middels fart. Bryter 35 (på) og 36 (av fra start, for bakenden går mye ut i 200). (anslag) */
 /* KJØREHJELP: ett tall for alt som holder bilen igjen. 0 = ingen, 1 = full (slik det var fram til 31.12.2026, da kunne bilen nesten ikke skrense).
  * Styrer hvor mye spillet kontrastyrer for deg, hvor langt forhjulene kan dreies forbi beste grep, hvor mye gass og brems slippes i sving, og antispinn.
  * ABS er ikke med her. vil ha heller for lite enn for mye. Velges i Options (Driving help) */
@@ -2316,6 +2318,8 @@ function stepCar(c, inp, dt, surface) {
   const v = Math.abs(c.vx), muF = (mu0[0] + mu0[1]) / 2, beta = v > 4 ? Math.atan2(c.vy, v) : 0;
   const lim = Math.min(E.lock, L * G * muF / Math.max(v * v, 1) + SY * 1.05), want = clamp(inp.steer * lim + beta * 0.7, -E.lock, E.lock);
   if (AID.steer) steerCar(c, inp, dt, muF, hill); else c.steer += clamp(want - c.steer, -(inp.steer ? 2.6 : 4) * dt, (inp.steer ? 2.6 : 4) * dt);
+  // turnK: hvor mye man svinger på bremsen (0 til 1), fastK: hvor fort det går
+  const turnK = smooth(.1, .5, Math.abs(c.sIn)) * smooth(6, 14, v), fastK = smooth(42, 54, v), absF = PHY[35] ? ABS.front + (ABS.turn + (ABS.fast - ABS.turn) * fastK - ABS.front) * turnK : ABS.front, easeR = PHY[36] ? ABS.loose * turnK * (1 - fastK) * smooth(.15, .6, c.brk) : 0;
   const Q = E.susp, ratio = c.gear > 0 ? E.gears[c.gear - 1] * E.final : c.gear < 0 ? -E.rev * E.final : 0, open = inp.clutch || c.shT > 0 || !ratio;
   const cd = Math.cos(c.steer), sd = Math.sin(c.steer);
 
@@ -2355,14 +2359,14 @@ function stepCar(c, inp, dt, surface) {
       const lx = front ? ux * cd + uy * sd : ux, ly = front ? -ux * sd + uy * cd : uy;
       const den = Math.max(Math.abs(lx), 4), kap = (c.w[i] * E.R - lx) / den, tan = ly / den;
       const lo = c.loose[i], sx = kap / (SX * (1 + GRAVEL.x * lo)), sy = tan / ((front ? SY : E.syR) * (1 + GRAVEL.y * lo)), s = Math.hypot(sx, sy);
-      const mu = mu0[i] * hot[i] * (front ? 1 : E.gripR - GRAVEL.rear * lo - (PHY[34] ? FEEL.REAR : E.liftR) * clamp(-c.sax / (PHY[34] ? FEEL.LIFT : 4), 0, 1) - toss) * clamp(1.08 - 0.08 * Fz / 2800, 0.7, 1.1), F = s > 1e-6 ? mu * Fz * tyreCurve(s, front ? 1.45 + (GRAVEL.C - 1.45) * lo : E.slowR + (GRAVEL.Cr - E.slowR) * lo) / s : 0;
+      const mu = mu0[i] * hot[i] * (front ? 1 : E.gripR - GRAVEL.rear * lo - (PHY[34] ? FEEL.REAR : E.liftR) * clamp(-c.sax / (PHY[34] ? FEEL.LIFT : 4), 0, 1) - toss - easeR) * clamp(1.08 - 0.08 * Fz / 2800, 0.7, 1.1), F = s > 1e-6 ? mu * Fz * tyreCurve(s, front ? 1.45 + (GRAVEL.C - 1.45) * lo : E.slowR + (GRAVEL.Cr - E.slowR) * lo) / s : 0;
       const fx = F * sx, fy = -F * sy;
       c.slip[i] = s; c.kap[i] = kap; const gl = Math.hypot(c.w[i] * E.R - lx, ly); slid[i] += gl / n; work[i] += Math.hypot(fx, fy) * gl / n;
       const gx = front ? fx * cd - fy * sd : fx, gy = front ? fx * sd + fy * cd : fy;
       Fx += gx; Fy += gy; Mz += px * gy - py * gx;
       // Hjulets rotasjon, med enkel ABS
       let bt = c.burn ? (front ? 0 : E.hand) : c.brk * tb * (front ? E.brakeF * (AID.abs ? 1 : 1.35) : E.brakeR * rearB * (AID.abs ? 1 : .85));
-      if (AID.abs && !c.burn && Math.abs(lx) > 3) bt *= clamp(1 + ((front ? ABS.front : ABS.rear) * (1 + GRAVEL.x * lo) + kap * Math.sign(lx)) / ABS.band, 0, 1);
+      if (AID.abs && !c.burn && Math.abs(lx) > 3) bt *= clamp(1 + ((front ? absF : ABS.rear) * (1 + GRAVEL.x * lo) + kap * Math.sign(lx)) / ABS.band, 0, 1);
       if (X && !c.burn) bt *= X.brake[front ? 0 : 1]; if (!front && inp.hand) bt += E.hand;
       const disc = bt; bt += E.roll * drag[i] * Fz * E.R * (X ? X.roll[i] : 1);
       c.w[i] += (drive[i] - fx * E.R) / E.Iw * h;
@@ -14128,7 +14132,9 @@ const PHY = {
   31: true, // Vekt på fjærene (31 til 34: phys.js, FEEL)
   32: true, // Gassen styrer grepet, uten at spillet letter
   33: true, // Turboen drar i rattet
-  34: true  // Bakenden kan løsne
+  34: true, // Bakenden kan løsne
+  35: true, // Svinger bedre på bremsen (35 og 36: phys.js, ABS)
+  36: false // Bakenden løsner ekstra på bremsen. Av fra start
 };
 const WEARSET = {
   MONEY: 3,        // motoren ryker på denne money shiften (). 1 = med en gang, som før
@@ -16783,7 +16789,7 @@ const GRADIO = {
 
 /* ================= MENYENE UNDER ESCAPE =================
  * 01.01.2027: motorfysikk, varme, slitasje og skader er alltid på, og kan ikke skrus av i menyen. Bryterne finnes fortsatt i koden (PHY i wear.js).
- * PHYTEST: ruta Physics test. Den finnes bare i testversjonen på lenken (deling/src/test.js kaller PHYTEST.start()). Der skrur man kjørefysikken av og på. Alt er på fra start, og valget huskes (prosjektturbo-phy-test).
+ * PHYTEST: ruta Physics test. Den finnes bare i testversjonen på lenken (deling/src/test.js kaller PHYTEST.start()). Der skrur man kjørefysikken av og på. Alt er på fra start, bortsett fra OFF, og valget huskes (prosjektturbo-phy-test).
  * Ny bryter: legg den til i LIST med fane, navn og hva som skjer når den er på og av, og tegn et bilde under. */
 const PHYTEST = {
   KEY: 'prosjektturbo-phy-test',
@@ -16792,22 +16798,25 @@ const PHYTEST = {
     32: ['Main', 'You control the grip', 'Too much throttle makes the front wheels spin and push wide. Off: the game eases off for you.'],
     33: ['Main', 'Turbo pulls the wheel', 'With the turbo, full throttle pulls the car a little to one side in 4th and 5th gear. Off: it goes straight.'],
     34: ['Main', 'Rear end can slide', 'The rear steps out if you lift off in a corner. Off: the rear stays in place more.'],
+    35: ['Brakes', 'Turn while braking', 'The front tyres keep grip for steering when you brake in a corner. Off: full braking makes the car go more straight on.'],
+    36: ['Brakes', 'Loose rear on the brakes', 'The rear steps out much more if you brake in a corner. It starts as off, and then the rear stays in place more.'],
     19: ['More', 'Wheelspin and slides', 'The tyres can lose their grip on the road. Off: much more grip.'],
     20: ['More', 'Slippery grass and gravel', 'Less grip beside the road. Off: almost like driving on the road.'],
     21: ['More', 'Body lean', 'The body leans in corners and under braking. Off: it stays level. Only the look changes.'],
-    4: ['More', 'Hot brakes', 'The brakes get weaker when they are very hot. Off: they are always strong.'],
+    4: ['Brakes', 'Hot brakes', 'The brakes get weaker when they are very hot. Off: they are always strong.'],
     5: ['More', 'Hot tyres', 'The tyres lose grip when they get too hot. Off: heat does not matter.']
   },
+  OFF: [36],
   ids() { return Object.keys(this.LIST).map(Number); },
-  start() { for (const i of this.ids()) PHY[i] = true; try { const s = JSON.parse(localStorage.getItem(this.KEY)); for (const i of this.ids()) if (s && s[i] === 0) PHY[i] = false; } catch (e) { } },
-  save() { const o = {}; for (const i of this.ids()) if (!PHY[i]) o[i] = 0; try { localStorage.setItem(this.KEY, JSON.stringify(o)); } catch (e) { } blip(620, .06, .05, 'triangle'); },
+  start() { for (const i of this.ids()) PHY[i] = !this.OFF.includes(i); try { const s = JSON.parse(localStorage.getItem(this.KEY)); for (const i of this.ids()) if (s && i in s) PHY[i] = !!s[i]; } catch (e) { } },
+  save() { const o = {}; for (const i of this.ids()) if (PHY[i] === this.OFF.includes(i)) o[i] = PHY[i] ? 1 : 0; try { localStorage.setItem(this.KEY, JSON.stringify(o)); } catch (e) { } blip(620, .06, .05, 'triangle'); },
   all(on) { for (const i of this.ids()) PHY[i] = on; this.save(); UI.say(on ? 'Everything is on. The car is harder to drive.' : 'Everything is off. The car is easier to drive.'); },
   menu() {
     const n = () => this.ids().filter(i => PHY[i]).length, N = this.ids().length, c = i => ({ t: this.LIST[i][1], pic: 'pt_' + i, d: this.LIST[i][2], get badge() { return PHY[i] ? 'On' : 'Off'; }, get bc() { return PHY[i] ? 'ok' : 'bad'; }, act: () => { PHY[i] = !PHY[i]; this.save(); UI.say(this.LIST[i][1] + (PHY[i] ? ' is on.' : ' is off.')); } }), tab = k => this.ids().filter(i => this.LIST[i][0] === k).map(c);
-    return { title: 'Physics test', sub: 'On makes the car harder to drive', tabs: [
-      ['Main', [{ t: 'Everything on', pic: 'pt_on', sub: 'Harder', bc: 'ok', get badge() { return n() === N ? 'In use' : ''; }, d: 'Turns on everything on both pages. The car is harder to drive, and more like a real one.', act: () => this.all(true) },
-        { t: 'Everything off', pic: 'pt_off', sub: 'Easier', bc: 'ok', get badge() { return n() ? '' : 'In use'; }, d: 'Turns off everything on both pages. The car is easier to drive.', act: () => this.all(false) }, ...tab('Main')]],
-      ['More', [...tab('More'), this.help()]]] };
+    return { title: 'Physics test', sub: 'Try the car with and without each part', tabs: [
+      ['Main', [{ t: 'Everything on', pic: 'pt_on', sub: 'Harder', bc: 'ok', get badge() { return n() === N ? 'In use' : ''; }, d: 'Turns on everything on all pages. The car is harder to drive, and more like a real one.', act: () => this.all(true) },
+        { t: 'Everything off', pic: 'pt_off', sub: 'Easier', bc: 'ok', get badge() { return n() ? '' : 'In use'; }, d: 'Turns off everything on all pages. The car is easier to drive.', act: () => this.all(false) }, ...tab('Main')]],
+      ['Brakes', tab('Brakes')], ['More', [...tab('More'), this.help()]]] };
   },
   help: () => ({ t: 'Driving help', pic: 'wheelIn', get badge() { return helpName(); }, get bc() { return HELP.level ? 'ok' : 'mid'; }, d: 'How much the game catches slides for you. Medium and High also ease off the throttle for you.', act: nextHelp })
 };
@@ -16832,6 +16841,8 @@ MENUS.physicsTest = () => PHYTEST.menu();
   P(20, x => { wheel(x, 360, 180, 104); for (let i = 0; i < 46; i++) { x.fillStyle = ['#a8987c', '#7d735f', '#c3b79c'][i % 3]; x.beginPath(); x.arc(150 + i * 73 % 430, 288 + i * 37 % 52, 9 + i % 4 * 2, 0, 7); x.fill(); } for (const X of [130, 160, 560, 592]) line(x, '#3fb56b', 9, [X, 340], [X + (X > 300 ? 12 : -12), 270]); });
   P(21, x => { x.fillStyle = D; x.fillRect(240, 252, 44, 76); x.fillRect(436, 252, 44, 76); x.save(); x.translate(360, 226); x.rotate(.17); poly(x, L, [-86, -116], [86, -116], [122, -36], [-122, -36]); poly(x, D, [-70, -102], [70, -102], [96, -42], [-96, -42]); x.fillStyle = L; x.beginPath(); x.roundRect(-136, -42, 272, 90, 20); x.fill(); x.fillStyle = A; x.fillRect(-120, -22, 46, 22); x.fillRect(74, -22, 46, 22); x.restore(); line(x, '#8f9aa0', 8, [190, 334], [530, 334]); });
   P(4, x => { const g = x.createRadialGradient(360, 200, 50, 360, 200, 150); g.addColorStop(0, '#8f9aa0'); g.addColorStop(.55, '#e0503c'); g.addColorStop(1, '#ff9a3c'); x.fillStyle = g; x.beginPath(); x.arc(360, 200, 134, 0, 7); x.fill(); x.fillStyle = D; for (let i = 0; i < 24; i++) { const a = i * Math.PI / 6 + (i > 11 ? .26 : 0), q = i > 11 ? 112 : 84; x.beginPath(); x.arc(360 + Math.cos(a) * q, 200 + Math.sin(a) * q, 7, 0, 7); x.fill(); } x.beginPath(); x.arc(360, 200, 46, 0, 7); x.fill(); ring(x, 360, 200, 116, 56, '#338ced', -.5, .5); });
+  P(35, x => { top(x, 300, 250, -.42); x.strokeStyle = A; x.lineWidth = 16; x.beginPath(); x.moveTo(430, 210); x.quadraticCurveTo(530, 170, 552, 92); x.stroke(); head(x, A, 556, 72, -1.35); ring(x, 130, 110, 46, 14, R); line(x, R, 14, [130, 84], [130, 114]); x.fillStyle = R; x.beginPath(); x.arc(130, 134, 8, 0, 7); x.fill(); });
+  P(36, x => { top(x, 390, 190, -.35); ring(x, 130, 110, 46, 14, R); line(x, R, 14, [130, 84], [130, 114]); x.fillStyle = R; x.beginPath(); x.arc(130, 134, 8, 0, 7); x.fill(); ring(x, 410, 184, 180, 15, A, 2.2, 2.75); head(x, A, 292, 322, .65); });
   P(5, x => { const g = x.createRadialGradient(360, 200, 70, 360, 200, 150); g.addColorStop(0, '#2b3033'); g.addColorStop(1, '#e0503c'); x.fillStyle = g; x.beginPath(); x.arc(360, 200, 138, 0, 7); x.fill(); wheel(x, 360, 200, 90, D); for (const X of [150, 200, 520, 570]) { x.strokeStyle = '#ff9a3c'; x.lineWidth = 12; x.beginPath(); x.moveTo(X, 280); x.bezierCurveTo(X - 40, 230, X + 40, 180, X, 120); x.stroke(); } }); }
 /* ================= SPILLET ================= */
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), SHOT = Q.get('shot');
@@ -17090,7 +17101,7 @@ const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.o
 /* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, klokka i Options */
 RINGTUNING.RIMPICK = false; PHYTEST.start();
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes and tyres. Everything is free here.'), physicsCard = open('Physics test', 'pt_34', 'physicsTest', 'Turn the driving physics on and off. Everything is on from the start, and that is harder.'), common = () => [tuningCard, physicsCard, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 17:06', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 17:20', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
@@ -17122,7 +17133,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798819619211', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798820458011', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
