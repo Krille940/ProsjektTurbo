@@ -2222,7 +2222,6 @@ const BAL = {
     WEAR: .45        // hvor mye slitasjen av slik sluring teller. Harde starter og burnout teller fullt. Før: 1
   },
   SLIPHEAT: .15,     // sperra varmer motoren bare så mye når clutchen slurer, for da drar motoren nesten ingenting. Før: 1
-  TYRE: 8e6,         // arbeid (J) ett dekk tåler før det er glatt. 2,6e6 ga bare 4 til 7 runder. Før: 2.6e6
   LEAK: { wpump: .00035, block: .0003 }, // kjølevann som lekker ut i sekundet når delen er helt slitt. Før: .0012 og .0016
 
   /* ---------- 2. Tømmer ---------- */
@@ -13904,11 +13903,11 @@ const WEAR = {
   /* Sette på en del. i = hvilket hjul, for det som er fire av */
   fit(t) { const k = WPART[t].k; this.S[k] = 1; this.told[k] = 0; if (k === 'cool') this.told.leak = 0; this.save(); }, // olje og kjølevann. Resten: LIFE.fit
   /* ---------- Lagring ---------- */
-  save() { this.age = 0; const S = this.home, r = v => Array.isArray(v) ? v.map(r) : +v.toFixed(4), o = {}; for (const k of ['oil', 'plugs', 'clutch', 'pads', 'discs', 'bear', 'tyre', 'dirt', 'rust', ...PARTLIST]) o[k] = r(S[k]); writeSave(this.KEY, { v: 2, full: 1, ...o, o: S.o, seen: S.seen, tw: S.tw, fuel: r(TRACK.on ? this.fuelHome : CLUSTER.fuel.l) }); },
+  save() { this.age = 0; const S = this.home, r = v => Array.isArray(v) ? v.map(r) : +v.toFixed(4), o = {}; for (const k of ['oil', 'plugs', 'clutch', 'pads', 'discs', 'bear', 'tyre', 'dirt', 'rust', ...PARTLIST]) o[k] = r(S[k]); writeSave(this.KEY, { v: 2, full: 2, ...o, o: S.o, seen: S.seen, tw: S.tw, fuel: r(TRACK.on ? this.fuelHome : CLUSTER.fuel.l) }); },
   load() {
     this.home = this.fresh(); this.ring = this.fresh(); const s = readSave(this.KEY); if (!s) return; const ok = v => Number.isFinite(v) && v >= 0 && v <= 1, S = this.home;
     for (const k of ['oil', 'plugs', 'clutch', 'pads', 'discs', 'dirt', 'rust', ...PARTLIST]) if (ok(s[k])) S[k] = s[k]; for (const k of ['bear', 'tyre']) if (Array.isArray(s[k]) && s[k].length === 4 && s[k].every(ok)) S[k] = [...s[k]];
-    for (const k in s.kit || {}) { const q = PARTS.of(s.kit[k]); if (q && q[0] === k) S.o[k] = q[1]; } for (const k in s.o || {}) if (PD[k] && PD[k][4] && s.o[k] >= 0 && s.o[k] < 3) S.o[k] = s.o[k]; for (const k in s.seen || {}) if (k in S) S.seen[k] = 1; for (const k in s.tw || {}) if (TYRES.list[k] && Array.isArray(s.tw[k]) && s.tw[k].length === 4 && s.tw[k].every(ok)) S.tw[k] = [...s.tw[k]]; if (Number.isFinite(s.fuel)) CLUSTER.fuel.l = clamp(s.fuel, 5, WEARSET.TANK);
+    for (const k in s.kit || {}) { const q = PARTS.of(s.kit[k]); if (q && q[0] === k) S.o[k] = q[1]; } for (const k in s.o || {}) if (PD[k] && PD[k][4] && s.o[k] >= 0 && s.o[k] < 3) S.o[k] = s.o[k]; for (const k in s.seen || {}) if (k in S) S.seen[k] = 1; for (const k in s.tw || {}) if (TYRES.list[k] && Array.isArray(s.tw[k]) && s.tw[k].length === 4 && s.tw[k].every(ok)) S.tw[k] = [...s.tw[k]]; if (!(s.full >= 2)) { const f = k => TYRES.list[k] && TYRES.list[k].kind === 'worn' ? .5 : 1; S.tyre = Array(4).fill(f(TYRES.on)); for (const k in S.tw) S.tw[k] = Array(4).fill(f(k)); } /* dekkene slites ikke lenger: gammel slitasje tas bort én gang */ if (Number.isFinite(s.fuel)) CLUSTER.fuel.l = clamp(s.fuel, 5, WEARSET.TANK);
   }
 };
 WEAR.load(); addEventListener('pagehide', () => WEAR.save());
@@ -13975,7 +13974,7 @@ const CARE = {
     if (f) L.push({ id: 'flat', t: 'Flat tyre', n: f > 1 ? f + ' flat tyres' : 'a flat tyre', pic: 'wheel', price: f * P.flat, d: 'The mechanic repairs it, and puts the spare wheel back.', fix: () => this.fixFlat() }); return L;
   },
   fixEngine() { const S = WEAR.S, blown = BLOW.on; if (blown) { BLOW.fix(); for (const k of LIFE.ENGINE) S[k] = Math.max(.3, S[k]); S.dead = S.by = ''; } WEAR.engineNew(S, 1); if (blown) S.seen = {}; else { S.seen.hurt = S.seen.oil = S.seen.plugs = 1; } S.o.plugs = Math.max(1, S.o.plugs || 0); eng.temp = Math.min(eng.temp, 60); },
-  fixFlat() { const S = WEAR.S; S.flat.fill(0); for (let j = 0; j < 4; j++) S.tyre[j] = Math.max(.25, S.tyre[j]); S.spare = 0; },
+  fixFlat() { const S = WEAR.S; for (let j = 0; j < 4; j++) if (S.flat[j] > 0) S.tyre[j] = CHAS.full(); S.flat.fill(0); S.spare = 0; },
   /* Hele karosseriet, eller bare del k. Flate dekk og lekkasje er egne jobber */
   fixBody(k) {
     const S = WEAR.S, f = S.flat.map((v, i) => DMG.lost[DMG.WH[i]] && (!k || DMG.WH[i] === k) ? 0 : v), sp = S.spare, leak = S.leak, cool = S.cool;
@@ -14016,7 +14015,7 @@ const CARE = {
     const c = this, k = { t: 'Check every part', word: 'Order', price: this.CHECK, pic: 'car', d: 'The mechanic finds out how worn every part is. You see it until you have driven the car again.', get badge() { return c.seen('hurt') ? 'Done' : ''; }, bc: 'ok', act() { if (c.seen('hurt')) return UI.say('The car is checked. Look at the other tabs.'); if (wallet < c.CHECK) return UI.say(`You need ${c.CHECK - wallet} kr more.`, 1); wallet -= c.CHECK; c.check(); c.sound(); UI.top.d = MENUS['Car workshop'](); UI.setTab(c.bills().length ? 0 : 1); const b = c.bill(); UI.say(c.result() + (b ? ' ' + b : '')); } };
     return [...this.repairs(), ['Check the car', [k]], ...this.tabs()];
   },
-  result() { const L = [...PARTLIST, 'plugs', 'clutch', 'pads', 'discs', 'bear'].filter(k => this.val(k) <= .25).map(k => PD[k][1].toLowerCase()), S = WEAR.S; if (S.dead || BLOW.on || S.hurt > .1) L.unshift('the engine'); if (DMG.on) L.unshift('the body'); if (S.leak) L.unshift('the radiator'); if (S.flat.some(v => v > 0)) L.push('a flat tyre'); if (Math.min(...S.tyre) <= .25) L.push('tyres'); if (!S.leak && S.cool <= .25) L.push('coolant'); return L.length ? 'Receptionist: These are bad: ' + L.slice(0, 5).join(', ') + (L.length > 5 ? ' and more.' : '.') : 'Receptionist: The car looks good.'; },
+  result() { const L = [...PARTLIST, 'plugs', 'clutch', 'pads', 'discs', 'bear'].filter(k => this.val(k) <= .25).map(k => PD[k][1].toLowerCase()), S = WEAR.S; if (S.dead || BLOW.on || S.hurt > .1) L.unshift('the engine'); if (DMG.on) L.unshift('the body'); if (S.leak) L.unshift('the radiator'); if (S.flat.some(v => v > 0)) L.push('a flat tyre'); if ([0, 1, 2, 3].some(i => CHAS.bad(i) > .3)) L.push('tyres'); if (!S.leak && S.cool <= .25) L.push('coolant'); return L.length ? 'Receptionist: These are bad: ' + L.slice(0, 5).join(', ') + (L.length > 5 ? ' and more.' : '.') : 'Receptionist: The car looks good.'; },
   /* Kortene i butikkene. Motordelene har egne kort i partstore.js. Finnes ikke den, lages de her, så alt alltid kan kjøpes */
   part(k, o) { const it = buy(PARTS.name(k, o), PARTS.price(k, o), PARTPIC(k, o), { badge: PARTS.LV[o], bc: o ? 'ok' : 'mid', d: o === 0 ? 'Used. Nobody knows how much life is left in it.' : o === 1 ? 'New and original.' : 'New, strong and lasts longer.' }); Object.defineProperty(it, 'sub', { get: () => { const n = PARTS.free(k, o).length + (bag[it.t] || 0); return n ? 'You have ' + n : ''; } }); return it; },
   sell(shop) { const o = { market: 0, store: 1, speed: 2 }[shop]; return [...(shop === 'local' ? [] : ['pads', 'discs', 'bear'].map(k => this.part(k, o))), ...Object.keys(WPART).filter(t => shop === 'local' ? WPART[t].local : WPART[t].shop === shop).map(t => this.keep(buy(t, WPART[t].price, WPART[t].pic, { d: WPART[t].d })))]; },
@@ -14039,7 +14038,7 @@ const CARE = {
     for (const it of t[1]) { if (it.price) it.word = 'Order'; const f = CARE.SERVICE[it.t]; if (!f) continue; const act = it.act; it.d = { 'Engine service': 'Repairs the engine, and changes oil and spark plugs.', 'Brake service': 'New brake pads and discs.', 'Clutch service': 'A new clutch.' }[it.t] || it.d; it.act = function () { if (!CARE.up()) return UI.say(CARE.NEED, 1); if (it.t === 'Engine service') { const S = WEAR.S; if (CARE.engPart()) return UI.say(S.dead + ' Fit another one first, under Engine.', 1); if (!BLOW.on && !S.dead && S.hurt < .01 && !S.money && S.oil > .9 && S.plugs > .9) return UI.say('The engine does not need it now.'); } const w = wallet; act.call(it); if (wallet < w) { f(); WEAR.save(); } }; }
     d.tabs.unshift(...CARE.desk()); });
   /* Options: bryterne */
-  const N = ['', 'Engine heat', 'Steam', 'Coolant leak', 'Hot brakes', 'Hot tyres', 'Glowing turbo', 'Clutch wear', 'Brake wear', 'Tyre wear', 'Old oil', 'Worn spark plugs', 'Worn wheel bearings', 'Hard downshift', 'Money shift', 'Long on the limiter', 'Less power and hiccups', 'Coloured smoke', 'Out of fuel', 'Wheelspin and slides', 'Gravel and mud', 'Body lean', 'Bent wheel', 'Flat tyre', 'Wet road', 'Dents', 'Parts fall off', 'Broken glass', 'Dirty car', 'Rust', 'Wind and wing'];
+  const N = ['', 'Engine heat', 'Steam', 'Coolant leak', 'Hot brakes', 'Hot tyres', 'Glowing turbo', 'Clutch wear', 'Brake wear', 'Damaged tyres', 'Old oil', 'Worn spark plugs', 'Worn wheel bearings', 'Hard downshift', 'Money shift', 'Long on the limiter', 'Less power and hiccups', 'Coloured smoke', 'Out of fuel', 'Wheelspin and slides', 'Gravel and mud', 'Body lean', 'Bent wheel', 'Flat tyre', 'Wet road', 'Dents', 'Parts fall off', 'Broken glass', 'Dirty car', 'Rust', 'Wind and wing'];
   MENUS.physics = () => { const c = i => ({ t: N[i], pic: 'phy_' + i, get badge() { return PHY[i] ? 'On' : 'Off'; }, get bc() { return PHY[i] ? 'ok' : 'bad'; }, act() { PHY[i] = !PHY[i]; try { const o = {}; for (const k in PHY) if (!PHY[k]) o[k] = 0; localStorage.setItem('prosjektturbo-phy', JSON.stringify(o)); } catch (e) { } blip(620, .06, .05, 'triangle'); UI.say(N[i] + (PHY[i] ? ' is on.' : ' is off.')); } }), L = Object.keys(PHY).map(Number).filter(i => CARE.READY(i)); return { title: 'Car physics', tabs: [['Engine', L.filter(i => i < 4 || i > 5 && i < 8 || i > 9 && i < 12 || i > 12 && i < 19).map(c)], ['Car', L.filter(i => i === 4 || i === 5 || i === 8 || i === 9 || i === 12 || i > 18).map(c)]] }; };
   CARE.READY = i => i < 4 || i === 6 || i === 7 || i === 10 || i === 11 || i > 12 && i < 19; // tallene som har en bryter som virker
   for (let i = 1; i < 31; i++) Pics.spec['phy_' + i] = () => ({ view: 1, draw: x => { x.fillStyle = i < 19 ? '#3a464d' : '#33474a'; x.fillRect(0, 0, 720, 400); x.fillStyle = ['#e5404f', '#dfe6e8', '#39b56a', '#ff6a2b', '#f0b429', '#ff6a2b'][i % 6]; x.beginPath(); x.arc(360, 180, 120, 0, 7); x.fill(); x.fillStyle = '#12181b'; x.font = '700 130px Bahnschrift, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i, 360, 188); } });
@@ -14061,7 +14060,9 @@ const CHASSET = {
   DISC: [1900, 1150],   // hvor mye varme (J per grad) en skive foran og bak tar. Lavere = blir fortere varm
   FADE: [420, 720], FADEK: .4, COOL: [.005, .0006], GLOW: 430, // grader: bremsene blir svakere mellom disse, så mye på det meste, og skiva begynner å gløde. Gateklosser tåler ca. 400 grader (physics/bremser.md). COOL: kjøling i ro og per m/s (før .006 og .0011, da ble skivene aldri varme nok til å merke det)
   PADS: 4.8e7, DISCS: 1.45e8, /* = 10 og 30 runder på Nürburgring */ // varme (J) per forhjul før de er oppbrukt
-  TYRE: BAL.TYRE,         // arbeid (J) ett dekk tåler før det er glatt
+  /* Dekkene (01.01.2027): vanlig kjøring, sladding og varme sliter dem aldri, og mindre mønster gir ikke mindre grep. Bare harde krasj ødelegger dem.
+   * FROM: støt (m/s rett mot hindringen) før dekket tar skade, PER: så mye liv hver m/s over det tar, HOLE: herfra kan det bli hull med en gang, LOSS: så mye grep som er borte når dekket er helt ødelagt */
+  TYRE: { FROM: 12, PER: .05, HOLE: 18, LOSS: .30 },
   BEAR: 1.28e6,           // meter et hjullager varer på asfalt
   WET: { std: .24, worn: .32, slick: .46 }, // så mye av grepet som blir borte når veien er helt våt
   DRY: [420, 900], RAIN: [120, 260], // sekunder mellom regn, og hvor lenge det regner
@@ -14101,11 +14102,13 @@ try { const m = localStorage.getItem(RAIN.KEY); if (/^(auto|rain|dry)$/.test(m))
 const CHAS = {
   bt: [20, 20, 20, 20], up: 0, wind: [0, 0], wt: 0, acc: [0, 0, 0, 0],
   kind: () => TYRES.list[TYRES.on].kind || 'std',
+  /* Livet et helt dekk har: brukte dekk er halvslitte fra før, og griper som de skal likevel (tyres.js). bad: 0 = helt, 1 = ødelagt av krasj */
+  full: (k = TYRES.on) => TYRES.list[k] && TYRES.list[k].kind === 'worn' ? .5 : 1, bad(i) { return PHY[9] ? clamp(1 - WEAR.S.tyre[i] / this.full(), 0, 1) : 0; },
   pre() {
     const X = WEAR.fx, S = WEAR.S, Z = CHASSET, f = (a, b) => b.reduce((m, k) => DMG.gone(k) ? m + a : m, 0); HEAT.loss = PHY[5] ? .3 : 0; if (!car.fx) return;
     for (let i = 0; i < 4; i++) {
-      const s = car.surf[i], hard = HARD(s), road = hard && s !== 'floor' && s !== 'concrete', worn = PHY[9] ? 1 - smooth(0, .4, S.tyre[i]) : 0, flat = PHY[23] ? S.flat[i] : 0;
-      let g = (1 - .10 * worn) * (1 - .40 * flat); g *= 1 - RAIN.road * (road ? Z.WET[this.kind()] + .10 * worn : hard ? 0 : .08); if (!PHY[19] && hard) g *= 1.35; if (!PHY[20] && !hard) g *= s === 'mud' ? 4 : 1.7;
+      const s = car.surf[i], hard = HARD(s), road = hard && s !== 'floor' && s !== 'concrete', flat = PHY[23] ? S.flat[i] : 0;
+      let g = (1 - Z.TYRE.LOSS * this.bad(i)) * (1 - .40 * flat); g *= 1 - RAIN.road * (road ? Z.WET[this.kind()] : hard ? 0 : .08); if (!PHY[19] && hard) g *= 1.35; if (!PHY[20] && !hard) g *= s === 'mud' ? 4 : 1.7;
       this.acc[i] += (g - (this.acc[i] || g)) * .06; if (!this.ready) this.acc[i] = g; X.grip[i] = this.acc[i]; // glir over, aldri med en gang
       X.roll[i] = 1 + 9 * flat + (PHY[12] ? 5 * (1 - smooth(0, .3, S.bear[i])) : 0);
     } this.ready = true;
@@ -14121,7 +14124,6 @@ const CHAS = {
       const fr = i < 2 ? 0 : 1, J = X.brakeJ[i], T = this.bt[i], s = car.surf[i], soft = !HARD(s);
       this.bt[i] = PHY[4] ? clamp(T + J / Z.DISC[fr] / BRAKES.list[BRAKES.on].heat * (1 + .6 * (PHY[8] && !fr ? 1 - smooth(0, .22, S.pads) : 0)) - (T - 20) * (Z.COOL[0] + Z.COOL[1] * v) * (1 + RAIN.road) * (fr ? 1 : 2 - WEAR.life('discs', 'hold') ** -1) * dt, 20, 900) : 20; top = Math.max(top, this.bt[i]);
       if (PHY[8] && !fr) { const k = 1 + 2 * smooth(350, 650, T); S.pads = Math.max(0, S.pads - J * k / 2 / Z.PADS / WEAR.life('pads')); S.discs = Math.max(0, S.discs - J * k / 2 / Z.DISCS / WEAR.life('discs')); }
-      if (PHY[9]) { S.tyre[i] = Math.max(0, S.tyre[i] - (X.tyreJ[i] * (soft ? .15 : 1 - .5 * RAIN.road)) / Z.TYRE * (this.kind() === 'slick' ? 1.6 : 1) - v * dt / 4e6); if (!S.tyre[i] && !S.flat[i]) this.puncture(i); }
       if (PHY[12] && v > 1) S.bear[i] = Math.max(0, S.bear[i] - v * dt / Z.BEAR * (soft ? 4 : 1));
       if (S.flat[i] > 0 && S.flat[i] < 1) S.flat[i] = PHY[23] ? Math.min(1, S.flat[i] + dt / 5) : 0;
       if (PHY[4] && this.bt[i] > 620 && v < 20 && Math.random() < dt * 9) { const [x, z] = wheelPos(i), C = Math.cos(car.yaw), N = Math.sin(car.yaw); FX.add(car.x + C * x - N * z * 1.08, .35, car.z + N * x + C * z * 1.08, 0, .5, 0, .10, .7, 1.3, .26, [.72, .73, .75]); }
@@ -14129,8 +14131,13 @@ const CHAS = {
     }
     const out = !TRACK.on && !RAIN.roof(car.x, car.z); if (PHY[28] && RAIN.k > .3 && out) S.dirt = Math.max(.12 * smooth(0, .2, S.dirt), S.dirt - dt / 400); if (!PHY[28]) S.dirt = 0;
     if (PHY[29] && !TRACK.on) S.rust = Math.min(1, S.rust + Z.RUST * (.5 * S.dirt + .5 * RAIN.road * (out ? 1 : 0)) * dt); else S.rust = PHY[29] ? 0 : S.rust;
-    const b = PHY[12] ? 1 - smooth(0, .3, Math.min(...S.bear)) : 0, fl = PHY[23] ? Math.max(...S.flat) : 0; if (mode === 'car' && v > 4 && b + fl > 0) SHAKE.rv += (Math.random() - .5) * 5 * Math.min(1, v / 20) * Math.max(b * .7, fl);
-    if (top > Z.FADE[0] + this.up + 110) WEAR.say('bhot', 'The brakes are too hot and get weaker. Let them cool down.'); else if (top < 300) WEAR.told.bhot = 0; if (PHY[8] && S.pads < .15) WEAR.say('pads', 'The brake pads are almost gone. Change them.'); if (PHY[9] && Math.min(...S.tyre) < .2) WEAR.say('tyre', 'The tyres are worn. They have less grip, and can go flat.'); if (PHY[12] && Math.min(...S.bear) < .2) WEAR.say('bear', 'A wheel bearing is worn. The wheel shakes and slows the car down.');
+    const b = PHY[12] ? 1 - smooth(0, .3, Math.min(...S.bear)) : 0, fl = Math.max(PHY[23] ? Math.max(...S.flat) : 0, .6 * Math.max(...[0, 1, 2, 3].map(i => this.bad(i)))); if (mode === 'car' && v > 4 && b + fl > 0) SHAKE.rv += (Math.random() - .5) * 5 * Math.min(1, v / 20) * Math.max(b * .7, fl);
+    if (top > Z.FADE[0] + this.up + 110) WEAR.say('bhot', 'The brakes are too hot and get weaker. Let them cool down.'); else if (top < 300) WEAR.told.bhot = 0; if (PHY[8] && S.pads < .15) WEAR.say('pads', 'The brake pads are almost gone. Change them.'); if (PHY[12] && Math.min(...S.bear) < .2) WEAR.say('bear', 'A wheel bearing is worn. The wheel shakes and slows the car down.');
+  },
+  /* Et hardt støt ved hjulet */
+  crash(i, v) {
+    const T = CHASSET.TYRE, S = WEAR.S; if (v <= T.FROM) return; if (PHY[9]) S.tyre[i] = Math.max(0, S.tyre[i] - (v - T.FROM) * T.PER * this.full()); if (S.tyre[i] <= 0 || v >= T.HOLE && Math.random() < (v - 14) / 14) return this.puncture(i);
+    if (PHY[9] && !S.flat[i]) { WEAR.told.tyre = 0; WEAR.say('tyre', 'The crash damaged a tyre. It has less grip now.'); }
   },
   puncture(i) { if (!PHY[23] || WEAR.S.flat[i]) return; WEAR.S.flat[i] = .01; toast('Flat tyre! ' + (TRACK.on ? WEAR.fixHint() : 'Stop, get out and click the car to fit the spare wheel.')); },
   /* ---------- Det man ser ---------- */
@@ -14158,15 +14165,15 @@ const CHAS = {
     const say = (t, bad) => UI.open ? UI.say(t, bad) : toast(t);
     const S = WEAR.S; if (Math.hypot(car.vx, car.vy) > .5) return say('Stop the car first.', 1); if (this.home()) { CARE.fixFlat(); CARE.sound(); WEAR.save(); return say('The flat tyre is repaired.'); }
     if (S.spare) return say(DMG.place() ? 'The spare wheel is already used. Order the repair at the reception.' : 'The spare wheel is already used. ' + WEAR.fixHint(), 1); if (SPARE.out) { const p = SPARE.it.p; if (HELD !== SPARE.it && !(p && Math.hypot(p.x - car.x, p.z - car.z) < 6)) return say('The spare wheel is not in the car. ' + WEAR.fixHint(), 1); SPARE.put(); }
-    S.flat[i] = 0; S.tyre[i] = Math.max(.8, S.tyre[i]); S.spare = 1; CARE.sound(); WEAR.save(); say('The spare wheel is on. Repair the flat tyre at home.');
+    S.flat[i] = 0; S.tyre[i] = this.full(); S.spare = 1; CARE.sound(); WEAR.save(); say('The spare wheel is on. Repair the flat tyre at home.');
   },
-  newTyres() { const S = WEAR.home, v = this.kind() === 'worn' ? .5 : 1; S.tyre = [v, v, v, v]; S.flat = [0, 0, 0, 0]; S.spare = 0; WEAR.told.tyre = 0; WEAR.save(); }
+  newTyres() { const S = WEAR.home, v = this.full(); S.tyre = [v, v, v, v]; S.flat = [0, 0, 0, 0]; S.spare = 0; WEAR.told.tyre = 0; WEAR.save(); }
 };
 /* ---------- Kortene hos mekanikeren og på bensinstasjonen ---------- */
 CARE.READY = () => true;
 CARE.wheels = function () {
   const S = () => WEAR.S, L = [];
-  if (PHY[9]) L.push({ t: 'New tyres, same kind', get pic() { return 'tyre_' + TYRES.on; }, get badge() { return CARE.seen('tyre') ? CARE.pct(CARE.val('tyre')) : '?'; }, get bc() { return CARE.seen('tyre') ? CARE.bc(CARE.val('tyre')) : 'mid'; }, get price() { return TYRES.list[TYRES.on].price; }, d: 'Wheelspin and slides wear the tyres. Four new ones are fitted at once.', act: () => { const p = TYRES.list[TYRES.on].price; if (!CARE.up()) return UI.say(CARE.NEED, 1); if (CARE.val('tyre') > .95) return UI.say('The tyres are like new.'); if (wallet < p) return UI.say(`You need ${p - wallet} kr more.`, 1); wallet -= p; CHAS.newTyres(); CARE.sound(); UI.say(`New tyres are on the car. Paid ${p} kr.`); } });
+  if (PHY[9]) L.push({ t: 'New tyres, same kind', get pic() { return 'tyre_' + TYRES.on; }, get badge() { return CARE.seen('tyre') ? CARE.pct(CARE.val('tyre')) : '?'; }, get bc() { return CARE.seen('tyre') ? CARE.bc(CARE.val('tyre')) : 'mid'; }, get price() { return TYRES.list[TYRES.on].price; }, d: 'Driving does not wear them. Hard crashes do. Four are fitted at once.', act: () => { const p = TYRES.list[TYRES.on].price; if (!CARE.up()) return UI.say(CARE.NEED, 1); if (Math.max(...[0, 1, 2, 3].map(i => CHAS.bad(i))) < .03 && !S().flat.some(v => v > 0)) return UI.say('The tyres are fine.'); if (wallet < p) return UI.say(`You need ${p - wallet} kr more.`, 1); wallet -= p; CHAS.newTyres(); CARE.sound(); UI.say(`New tyres are on the car. Paid ${p} kr.`); } });
   if (PHY[8]) L.push(CARE.card('Brake pads', 'pads', 'w_padsN', 'Worn: the brakes get weaker.'), CARE.card('Brake discs', 'discs', 'w_discN', 'Worn by hard braking and heat.')); if (PHY[12]) L.push(CARE.card('Wheel bearings', 'bear', 'w_bearing', 'Worn: the wheel shakes and slows the car. One bearing fixes the worst wheel.'));
   if (PHY[28]) L.push({ t: 'Wash the car', pic: 'car', get badge() { return S().dirt > .6 ? 'Very dirty' : S().dirt > .2 ? 'Dirty' : 'Clean'; }, get bc() { return CARE.bc(1 - S().dirt); }, d: 'Free here. At home you can click the car to wash it.', act: () => { if (!CARE.up()) return UI.say(CARE.NEED, 1); S().dirt = 0; WEAR.save(); UI.say('The car is clean.'); } });
   if (PHY[29]) L.push({ t: 'Rust', pic: 'car', get badge() { return S().rust > .5 ? 'A lot' : S().rust > .08 ? 'Some' : 'None'; }, get bc() { return CARE.bc(1 - S().rust); }, d: 'Comes slowly when the car is wet and dirty. Rust repair is under Services.', act: () => UI.say(S().rust > .08 ? 'Choose Rust repair under Services.' : 'No rust.') });
@@ -14186,7 +14193,7 @@ Object.assign(CARE.SERVICE, { 'Wheel bearing service': () => { WEAR.home.bear = 
   /* 23 og 12: et hardt treff ved et hjul slår hull på dekket og sliter hjullageret */
   DMG.hit = function (o, nx, nz, v, spot) {
     hit.call(this, o, nx, nz, v, spot); if (v < 5) return; const C = Math.cos(car.yaw), N = Math.sin(car.yaw), lx = C * nx + N * nz, lz = C * nz - N * nx, side = Math.abs(lz) > Math.abs(lx), L = [0, 1, 2, 3].filter(i => side ? (i % 2 ? 1 : -1) === -Math.sign(lz) && (Math.abs(o) < .3 || i < 2 === o > 0) : i < 2 === lx < 0);
-    for (const i of L) { if (PHY[12]) WEAR.S.bear[i] = Math.max(0, WEAR.S.bear[i] - (v - 4) * .018); if (v > 10 && Math.random() < (v - 8) / 22 && !this.off(i)) CHAS.puncture(i); }
+    for (const i of L) { if (PHY[12]) WEAR.S.bear[i] = Math.max(0, WEAR.S.bear[i] - (v - 4) * .018); if (!this.off(i)) CHAS.crash(i, v); }
   };
   DMG.repair = function () { rep.call(this); WEAR.S.flat.fill(0); WEAR.S.spare = 0; };
   /* 12: et slitt lager får hjulet til å slenge */
@@ -14198,7 +14205,7 @@ Object.assign(CARE.SERVICE, { 'Wheel bearing service': () => { WEAR.home.bear = 
   BRAKES.draw = function (add, w, front, z, spin) { bd.call(this, add, w, front, z, spin); CHAS.disc(add, w, front, z, spin); };
   FX.draw = function (gl, prog, vp, ...a) { fd.call(this, gl, prog, vp, ...a); RAIN.draw(gl, prog, vp); };
   /* 9: hvert sett med dekk husker sin egen slitasje */
-  TYRES.fit = function (k) { const S = WEAR.home, v = this.list[k].kind === 'worn' ? .5 : 1; if (k !== this.on) { S.tw[this.on] = S.tyre; S.tyre = S.tw[k] || [v, v, v, v]; S.flat = [0, 0, 0, 0]; } fit.call(this, k); WEAR.told.tyre = 0; WEAR.save(); };
+  TYRES.fit = function (k) { const S = WEAR.home, v = CHAS.full(k); if (k !== this.on) { S.tw[this.on] = S.tyre; S.tyre = S.tw[k] || [v, v, v, v]; S.flat = [0, 0, 0, 0]; } fit.call(this, k); WEAR.told.tyre = 0; WEAR.save(); };
   WEAR.engineNew = function (S, all) { en.call(this, S, all); if (all && TRACK.on) CHAS.bt.fill(20); };
   TRACK.enter = function () { if (this.on) return; enter.call(this); CHAS.bt.fill(20); CHAS.ready = false; }; TRACK.leave = function () { if (!this.on) return; leave.call(this); CHAS.bt.fill(20); CHAS.ready = false; }; }
 
@@ -14430,7 +14437,7 @@ const LIFE = {
   WEAR.money = function () { const r = money.call(this); L.knock(3); return r; };
   TRACK.enter = function () { if (this.on) return; enter.call(this); WEAR.ring = L.ring(); }; BLOW.fix = function () { fix.call(this); if (TRACK.on) WEAR.ring = L.ring(); else if (!PCAR.free) for (const k in L.STOP) if (WEAR.home[k] <= 0) WEAR.home[k] = .3; }; // en annen motor: ellers sprenges den med en gang igjen
   /* Slitte dekk hviner mer */
-  tyreLevels = function (c) { const q = tl(c); if (!PHY[9] || PCAR.sit || c !== car || !WEAR.S) return q; const w = 1 - smooth(0, .45, Math.min(...WEAR.S.tyre)); q[0] = Math.min(1, q[0] * (1 + .9 * w)); return q; };
+  tyreLevels = function (c) { const q = tl(c); if (!PHY[9] || PCAR.sit || c !== car || !WEAR.S) return q; const w = Math.max(...[0, 1, 2, 3].map(i => CHAS.bad(i))); /* ødelagt i en krasj */ q[0] = Math.min(1, q[0] * (1 + .9 * w)); return q; };
   L.ease(WEAR.home); }
 setInterval(() => PARTS.sync(), 1000); PARTS.sync();
 
@@ -15769,9 +15776,13 @@ const DRIVE = {
   kitM() { return at(this.KIT[0], 0, this.KIT[1], 0); },
   standM(e, s) { const x = e === 'f' ? this.SX : -this.SX, h = M4.pt(SHELLM, [x, .19, .70 * s])[1]; return M4.chain(this.floorM(), M4.move(x, 0, .70 * s), M4.scale(1, Math.max(.05, h), 1)); },
   /* Merkene ved hver ende, på den siden man står. next = det naturlige neste steget */
+  /* Er det plass til jekken på side s? 2 = helt fritt, 1 = i rommet, men noe står der (sub, benk, vogn, reol), 0 = i veggen */
+  room(m, e, s) { const x = e === 'f' ? this.JX : -this.JX, w = M4.pt(m, [x, 0, 1.2 * s]), R = this.ROOM; if (w[0] < R[0] + .1 || w[0] > R[2] - .1 || w[2] < R[1] + .1 || w[2] > R[3] - .1) return 0; return [.90, 1.05, 1.20, 1.38].every(z => { const q = M4.pt(m, [x, 0, z * s]); return pushOut(q[0], q[2], .15)[2] < .001; }) ? 2 : 1; },
+  /* Siden merket ligger på: der man står hvis det er plass, ellers den andre */
+  free(m, e, s) { const a = this.room(m, e, s), b = a === 2 ? 0 : this.room(m, e, -s); return a >= b ? a ? s : 0 : -s; },
   pads() {
     const own = this.spotM(), m = own || this.whiteM(); if (!m || this.goal) return []; const q = M4.pt(invert(m), [P.x, 0, P.z]); if (Math.hypot(q[0], q[2]) > 4.6) return []; const s = q[2] < 0 ? -1 : 1, one = this.busy(), ready = this.was && this.st.f === 2 && this.st.r === 2;
-    return ['f', 'r'].filter(e => !one || e === one).map(e => { const w = M4.pt(m, [e === 'f' ? this.JX : -this.JX, 0, 1.2 * s]), R = this.ROOM, st = PCAR.stand ? this.st[e] : 0; if (w[0] < R[0] + .1 || w[0] > R[2] - .1 || w[2] < R[1] + .1 || w[2] > R[3] - .1) return null; const no = !own ? 'white' : st ? this.low(e) : ''; return { e, s, st, no, white: !own, next: own && !st || st === 2 && ready && !no, m: at(w[0], 0, w[2], Math.atan2(m[2], m[0])) }; }).filter(q => q);
+    return ['f', 'r'].filter(e => !one || e === one).map(e => { const k = this.free(m, e, s); if (!k) return null; const w = M4.pt(m, [e === 'f' ? this.JX : -this.JX, 0, 1.2 * k]), st = PCAR.stand ? this.st[e] : 0; const no = !own ? 'white' : st ? this.low(e) : ''; return { e, s: k, st, no, white: !own, next: own && !st || st === 2 && ready && !no, m: at(w[0], 0, w[2], Math.atan2(m[2], m[0])) }; }).filter(q => q);
   },
   draw(add, glass) {
     if (TRACK.on || !this.mesh) return; if (this.X) { for (const q of this.X.L) add(q.mesh, q.m); for (const q of this.X.G) glass.push(q); for (const q of this.X.d.L) add(q.mesh, M4.chain(M4.move(q.x, q.y, q.z), M4.yaw(q.yaw + q.a[1]), M4.rz(q.a[2]), M4.rx(q.a[0]))); for (const q of this.X.d.floor) add(q.mesh, M4.id()); }
@@ -16352,7 +16363,7 @@ MENUS.goldjob = () => ({ title: 'Gold mining', sub: 'Dig, wash and sell gold', t
  * flytter musikken seg dit. Lyden er audio/garage-radio-sound.js, og innstillingene er SOUND her. De velges i audio/velg-garasjeradio.html.
  * Skjermen deler plass i teksturen med skjermen i bilradioen (headunit.js), siden bare én av dem er på. */
 const GRADIO = {
-  SOUND: null, // null = prøven «Verksted». valg fra lydsiden limes inn her
+  SOUND: { subPaa: 1, sub: 166, deling: 90, kasse: 42, trykk: 25, subX: 109.87, subZ: 519.13, styrke: 100, bass: 2, bassHz: 140, mellom: -7.5, mellomHz: 480, diskant: 1, diskantHz: 5000, klar: 14000, klang: 35, hale: .6, rombass: 50, ut: 200, utbass: 180, vegg: 890, fall: 53 }, // valg fra lydsiden, 1. januar. Nytt valg limes inn her
   X: 113.25, Y: .86, Z: 510.83, LEVEL: .9, AIR: .7, KN: [-.168, .168], // radioen står under vinduet og ser mot +z
   on: false, vol: .5, show: -9, chShow: -9, turn: 0, turned: 0, roll: 0, last: -9, snd: null, next: 0, peak: [],
   get p() { return this.SOUND || GarageRadioSound.variants[1].p; },
@@ -16693,7 +16704,7 @@ const engineCard = (id, t, app, sub, d) => ({ t, app, sub, d, bc: 'ok', get badg
 const engines = () => { const T = TURBO.T[0]; return [engineCard('', 'NA', 'engB16', 'No turbo', 'The normal engine, without a turbo.'), engineCard(T.id, 'Turbo', 'engB16T', TURBO.peak(T) + ' hp', 'The same engine with a turbo. Much faster, and harder to drive.')]; };
 const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.on ? 'Night ' : 'Day ') + clockText(); }, bc: 'ok', d: 'Change between day and night.', act: toggleNight };
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Change tyres, size, rims, brakes and differential. Everything is free here.'), common = () => [open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls'), nightCard];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 14:52', tabs: [['Nürburgring', [raceCard, ringCard, ...engines(), tuningCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 15:17', tabs: [['Nürburgring', [raceCard, ringCard, ...engines(), tuningCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, tuningCard, ...engines(), toStart, ...common()]]] });
 /* Turbo har sine egne kort, så den er tatt ut av Tuning. Options og Controls viser bare det som gjelder banen */
 { const t = MENUS.ringTuning, o = MENUS.options, c = MENUS.controls; MENUS.ringTuning = () => { const d = t(); d.tabs = d.tabs.filter(q => q[0] !== 'Turbo'); return d; };
