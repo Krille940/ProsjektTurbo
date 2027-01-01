@@ -379,7 +379,7 @@ function link(v) {
   if (!LinkSound.can()) { $('rec').className = 'none'; step2('Åpne siden i Chrome eller Edge', 'Denne nettleseren lar ikke siden ta opp lyd.', ''); return; }
   if (!v.id) { other(v, 'Denne videoen må åpnes i egen fane'); return; }
   pl = LinkSound.player($('yt'), v, m => { if (m.bad != null && !rc) other(v, 'Denne videoen får ikke vises her'); if (m.end && rc) rc.stop(); });
-  step2('Ta opp lyden fra videoen', 'Spol til rett før bilen starter. Trykk Ta opp, og så Del når nettleseren spør. Videoen starter av seg selv. Trykk Ferdig når du har fått med det du vil ha.', 'Ta opp');
+  step2('Ta opp lyden fra videoen', 'Spill av videoen først, så reklamen blir ferdig. Spol til rett før bilen starter, og sett på pause. Trykk Ta opp, og så Del når nettleseren spør. Da starter videoen av seg selv. Trykk Ferdig når du har fått med det du vil ha.', 'Ta opp');
 }
 $('lg').onclick = () => link(LinkSound.read($('link').value)); $('link').onkeydown = e => { if (e.key === 'Enter') $('lg').click(); }; $('rx').onclick = shut;
 $('rb').onclick = async () => {
