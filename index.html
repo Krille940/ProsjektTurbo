@@ -3142,8 +3142,8 @@ const knobAim = i => { const q = HEADUNIT.SEAT[i]; return { p: M4.pt(INTERIOR.ST
 const CABIN = {
   key: { p: [.47, .74, -.155], h: .05, w: .045, text: () => BLOW.on ? 'No engine' : eng.crank > 0 ? 'Starting' : eng.on ? 'Stop engine' : 'Start engine', click: () => starter() },
   /* Radioen: venstre knott er av, på og volum, høyre knott er kanal. hold = korset på kontrolleren kan holdes inne */
-  radioVol: { ...knobAim(0), text: () => time - RADIO.show < 1.2 ? `Volume ${Math.round(RADIO.vol * 100)}%` : RADIO.on ? 'Scroll: volume. Click: off' : 'Turn on radio', click: radioClick, wheel: radioVolume, hold: true },
-  radioCh: { ...knobAim(1), text: () => RADIO.on ? time - RADIO.chShow < 2 ? MUSIC.ch().name : 'Scroll: change channel' : 'Turn on radio', click: () => RADIO.on ? radioChannel(1) : radioClick(), wheel: n => { RADIO.roll += n / .05; while (Math.abs(RADIO.roll) > .99) { const d = Math.sign(RADIO.roll); RADIO.roll -= d; radioChannel(d); } } },
+  radioVol: { ...knobAim(0), text: () => time - RADIO.show < 1.2 ? `Volume ${Math.round(RADIO.vol * 100)}%` : RADIO.on ? PAD.live ? 'D-pad up and down: volume. Y: off' : 'Scroll: volume. Click: off' : 'Turn on radio', click: radioClick, wheel: radioVolume, hold: true },
+  radioCh: { ...knobAim(1), text: () => RADIO.on ? time - RADIO.chShow < 2 ? MUSIC.ch().name : PAD.live ? 'D-pad left and right: change channel' : 'Scroll: change channel' : 'Turn on radio', click: () => RADIO.on ? radioChannel(1) : radioClick(), wheel: n => { RADIO.roll += n / .05; while (Math.abs(RADIO.roll) > .99) { const d = Math.sign(RADIO.roll); RADIO.roll -= d; radioChannel(d); } } },
   radio: { p: M4.pt(INTERIOR.STACK, [-.021, HEADUNIT.CY, 0]), h: HEADUNIT.H / 2, w: .060, text: () => RADIO.on ? MUSIC.ch().name : 'Turn on radio', click: radioClick, out: m => [{ mesh: M.radioOn, m: M4.mul(m, INTERIOR.STACK) }] }
 };
 let aim = null;
@@ -7184,7 +7184,7 @@ const MENUS = {
   credits: () => ({ title: 'Credits', pic: 'speaker', keys: [['Nürburgring track', [['Map', '© OpenStreetMap contributors, openstreetmap.org/copyright'], ['Licence', 'Open Database License (ODbL)'], ['Heights', 'EU-DEM. Produced using Copernicus data and information funded by the European Union'], ['Changes', 'Smoothed and simplified. Trees, fences and signs are not from the map']]], ['Starter motor sound', [['Title', 'Toyota Altezza Lexus IS200 1G-FE Cold Start'], ['Made by', 'qopsinonstudios'], ['Source', 'freesound.org/people/qopsinonstudios/sounds/768642'], ['Licence', 'CC BY 4.0: creativecommons.org/licenses/by/4.0'], ['Changes', 'Shortened and edited']]], ['Tractor start sound', [['Title', 'old tractor start rev and stop.mp3'], ['Made by', 'soundmary'], ['Source', 'freesound.org/people/soundmary/sounds/194973'], ['Licence', 'CC BY 4.0: creativecommons.org/licenses/by/4.0'], ['Changes', 'Shortened and edited']]], ['Front loader sound', [['Title', 'hydraulic_lifter_up.mp3'], ['Made by', 'Pachoba'], ['Source', 'freesound.org/people/Pachoba/sounds/435981'], ['Licence', 'CC BY 3.0: creativecommons.org/licenses/by/3.0'], ['Changes', 'Shortened and edited']]], ['Tractor horn sound', [['Title', 'Horn 1'], ['Made by', 'Poyekhali'], ['Source', 'freesound.org/people/Poyekhali/sounds/239031'], ['Licence', 'CC BY 3.0: creativecommons.org/licenses/by/3.0'], ['Changes', 'Shortened, looped and edited']]], ['Tyre sound', [['Title', 'Ford Mustang pulling away on asphalt, tyres screeching'], ['Made by', 'YleArkisto'], ['Source', 'freesound.org/people/YleArkisto/sounds/454747'], ['Licence', 'CC BY 4.0: creativecommons.org/licenses/by/4.0'], ['Changes', 'Shortened, noise removed and edited']]]] }),
   looks: () => ({ title: 'Menu look', tabs: [['Styles', Object.keys(LOOKS).map(k => styleCard('look', k, LOOKS[k]))]] }),
   audio: () => ({ title: 'Audio', pic: 'speaker', sliders: [['master', 'Master'], ['engine', 'Engine']] }),
-  controls: () => ({ title: 'Controls', pic: 'keys', keys: [['On foot', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Ctrl', 'Crouch. Press again to stand up. Close to the project car: press again to look under it'], ['Left click', 'Use what the dot points at. Pick up and put down'], ['Hold left click', 'Open or close the tailgate of the car, then put things in the squares'], ['Hold left click', 'On the car lift: green button goes up, black goes down. It stops when you let go'], ['Right click', 'Eat or drink what you hold. Take a bottle from a case. E opens what you hold'], ['E', 'Opens doors and uses things'], ['P', 'Phone: calendar, calls, deliveries and shopping. Also in vehicles'], ['M', 'Map: click to set a destination, E to teleport to the pointer, 1 to 8 to travel. Controller: right stick and A'], ['Scroll wheel', 'Zoom, also in vehicles. Press it for normal view']]], ['Tractor', [['Left click', 'Use what you look at: key, lights, horn, radio'], ['E', 'Gear up: 4 gears'], ['Q', 'Gear down. Below neutral: reverse'], ['H', 'Horn'], ['Shift', 'Clutch'], ['Space', 'Handbrake on and off'], ['Left click', 'Hold: loader up'], ['Right click', 'Hold: loader down'], ['X', 'Hold: tip the forks down, so the load slides off'], ['Z', 'Hold: tip the forks back'], ['F', 'Get off']]], ['Timber crane', CRANEKEYS], ['Engine crane', HOIST.KEYS], ['Project car', [['Marks on the floor', 'Park anywhere in the garage. Jack up the front or the rear, then click the stands. Each end opens its own parts, both open everything'], ['Right click', 'Take a part off. It gets a red edge. Then one click for each bolt, and one to lift it off'], ['Left click', 'Put a part on, then one click for each bolt. The red edge goes away when it is tight'], ['Right click', 'On an empty place: choose another part'], ['Hold left click', 'Open or close the bonnet, doors and tailgate']]], ['Engine stand', [['E', 'Open the engine menu. In the menu: do the next step'], ['Left click', 'Fit a part. Hold on a bolt: tighten it, or take it out with the ratchet'], ['Right click', 'Remove one part. Hold: turn the view'], ['Scroll wheel', 'Change tool. 1, 2 and 3 also work'], ['Shift and scroll wheel', 'Zoom'], ['W A S D', 'Look around the engine. With Shift: move the picture'], ['R', 'Normal view again'], ['Controller', 'Right stick: pointer. A: click. Left trigger: remove. Left stick: look around, with LB: zoom. RB: change tool. X: next step. Y: normal view']]], ['Chainsaw', [['Left click', 'Hold: cut a tree, or cut a trunk into logs']]], ['In the car', [['Left click', 'Use what you look at: key, light stalk, wiper stalk, radio'], ['Scroll wheel', 'Zoom. On the radio: left knob is volume, right knob is channel'], ['Press scroll wheel', 'Normal view again'], ['E', 'Gear up'], ['Q', 'Gear down. Press it several times to force a low gear, but the engine may not survive'], ['Shift', 'Clutch'], ['Space', 'Handbrake on and off'], ['Space, E, then W', 'Burnout: handbrake on, first gear, full throttle'], ['F', 'Get out'], ['H', 'Car home at once. A broken car must be picked up by Falken: P. On the Nürburgring: back on the road'], ['R', 'On the Nürburgring: start the race against the red Honda again'], ['T', 'Tyre view']]], ['Controller', [['A and B', 'Project car: B takes a part off, one press for each bolt. A puts it on and tightens it'], ['Left stick', 'Steer, or walk'], ['Right stick', 'Look around. Press it for normal view'], ['D-pad up and down', 'Zoom in and out. In the tractor: loader up and down'], ['Right bumper and D-pad', 'In the tractor: tip the forks. Down tips them down, up tips them back'], ['Right trigger', 'Throttle'], ['Left trigger', 'Brake'], ['B', 'Gear up'], ['X', 'Gear down. On foot: eat or drink'], ['Left bumper', 'Clutch'], ['A', 'Handbrake on and off. On foot: use'], ['Y', 'Use what you look at: key, light stalk, wiper stalk, radio'], ['Back', 'Get out or get off. At the timber crane: step down. On the Nürburgring: back on the road'], ['Left bumper and Back', 'Car home at once. A broken car must be picked up by Falken: D-pad left'], ['D-pad left', 'Phone'], ['D-pad right', 'On the Nürburgring: start the race again'], ['Timber crane', 'Left stick: turn, main arm. Right stick: turn claw, outer arm. Triggers: close and open the claw. D-pad: arm length'], ['Start', 'Menu']]]] })
+  controls: () => ({ title: 'Controls', pic: 'keys', keys: [['On foot', [['W A S D', 'Walk'], ['Shift', 'Run'], ['Ctrl', 'Crouch. Press again to stand up. Close to the project car: press again to look under it'], ['Left click', 'Use what the dot points at. Pick up and put down'], ['Hold left click', 'Open or close the tailgate of the car, then put things in the squares'], ['Hold left click', 'On the car lift: green button goes up, black goes down. It stops when you let go'], ['Right click', 'Eat or drink what you hold. Take a bottle from a case. E opens what you hold'], ['E', 'Opens doors and uses things'], ['P', 'Phone: calendar, calls, deliveries and shopping. Also in vehicles'], ['M', 'Map: click to set a destination, E to teleport to the pointer, 1 to 8 to travel. Controller: right stick and A'], ['Scroll wheel', 'Zoom, also in vehicles. Press it for normal view']]], ['Tractor', [['Left click', 'Use what you look at: key, lights, horn, radio'], ['E', 'Gear up: 4 gears'], ['Q', 'Gear down. Below neutral: reverse'], ['H', 'Horn'], ['Shift', 'Clutch'], ['Space', 'Handbrake on and off'], ['Left click', 'Hold: loader up'], ['Right click', 'Hold: loader down'], ['X', 'Hold: tip the forks down, so the load slides off'], ['Z', 'Hold: tip the forks back'], ['F', 'Get off']]], ['Timber crane', CRANEKEYS], ['Engine crane', HOIST.KEYS], ['Project car', [['Marks on the floor', 'Park anywhere in the garage. Jack up the front or the rear, then click the stands. Each end opens its own parts, both open everything'], ['Right click', 'Take a part off. It gets a red edge. Then one click for each bolt, and one to lift it off'], ['Left click', 'Put a part on, then one click for each bolt. The red edge goes away when it is tight'], ['Right click', 'On an empty place: choose another part'], ['Hold left click', 'Open or close the bonnet, doors and tailgate']]], ['Engine stand', [['E', 'Open the engine menu. In the menu: do the next step'], ['Left click', 'Fit a part. Hold on a bolt: tighten it, or take it out with the ratchet'], ['Right click', 'Remove one part. Hold: turn the view'], ['Scroll wheel', 'Change tool. 1, 2 and 3 also work'], ['Shift and scroll wheel', 'Zoom'], ['W A S D', 'Look around the engine. With Shift: move the picture'], ['R', 'Normal view again'], ['Controller', 'Right stick: pointer. A: click. Left trigger: remove. Left stick: look around, with LB: zoom. RB: change tool. X: next step. Y: normal view']]], ['Chainsaw', [['Left click', 'Hold: cut a tree, or cut a trunk into logs']]], ['In the car', [['Left click', 'Use what you look at: key, light stalk, wiper stalk, radio'], ['Scroll wheel', 'Zoom. On the radio: left knob is volume, right knob is channel'], ['Press scroll wheel', 'Normal view again'], ['E', 'Gear up'], ['Q', 'Gear down. Press it several times to force a low gear, but the engine may not survive'], ['Shift', 'Clutch'], ['Space', 'Handbrake on and off'], ['Space, E, then W', 'Burnout: handbrake on, first gear, full throttle'], ['F', 'Get out'], ['H', 'Car home at once. A broken car must be picked up by Falken: P. On the Nürburgring: back on the road'], ['R', 'On the Nürburgring: start the race against the red Honda again'], ['T', 'Tyre view']]], ['Controller', [['A and B', 'Project car: B takes a part off, one press for each bolt. A puts it on and tightens it'], ['Left stick', 'Steer, or walk'], ['Right stick', 'Look around. Press it for normal view'], ['D-pad up and down', 'In the car: radio volume. On foot: zoom. In the tractor: loader up and down'], ['D-pad left and right', 'In the car: radio channel. In menus the D-pad moves and scrolls'], ['D-pad at a radio', 'Look at the radio in the garage: the same buttons work there'], ['Hold right stick in, D-pad up and down', 'Zoom in the car'], ['Right bumper and D-pad', 'In the tractor: tip the forks. Down tips them down, up tips them back'], ['Right trigger', 'Throttle'], ['Left trigger', 'Brake'], ['B', 'Gear up'], ['X', 'Gear down. On foot: eat or drink'], ['Left bumper', 'Clutch'], ['A', 'Handbrake on and off. On foot: use'], ['Y', 'Use what you look at: key, light stalk, wiper stalk, radio'], ['Back', 'Get out or get off. At the timber crane: step down. On the Nürburgring: back on the road'], ['Left bumper and Back', 'Car home at once. A broken car must be picked up by Falken: hold D-pad left'], ['D-pad left', 'Phone. In the car: hold it'], ['D-pad right', 'Hold, on the Nürburgring: start the race again'], ['Timber crane', 'Left stick: turn, main arm. Right stick: turn claw, outer arm. Triggers: close and open the claw. D-pad: arm length'], ['Start', 'Menu']]]] })
 };
 
 TURBO.pics();
@@ -7431,7 +7431,7 @@ const MUSIC = {
   tell(m, bad) { if (UI.open && UI.top.d.radio) { UI.top.d = this.menu(); UI.top.sel = Math.min(UI.top.sel, UI.items().length - 1); UI.say(m, bad); } else toast(m); },
   menu() {
     const me = this, list = this.songs.map((s, i) => ({ t: s.name, pic: 'speaker', get badge() { return me.i === i && me.ch().mine ? 'Chosen' : ''; }, bc: 'ok', d: 'Play this song on the radio in the Honda.', act() { me.i = i; me.cid = 'mine'; if (me.on) me.begin(); else me.stopSource(); me.tell(s.name + ' is chosen.'); } }));
-    const tabs = [['Channels', this.list().map(c => ({ t: c.name, pic: 'speaker', get badge() { return me.ch() === c ? 'Chosen' : ''; }, bc: 'ok', d: c.sub + '. In the car: scroll on the right knob of the radio.', act() { me.set(c, 0); me.tell(c.name + ' is chosen.' + (RADIO.on ? '' : ' Turn on the radio in the Honda to hear it.')); } }))], ['Songs', [{ t: 'Add a song', pic: 'speaker', d: 'Choose a sound file on this computer. You can also drag it into the game window. It stays on this computer.', act: () => this.pick() }, ...list]]];
+    const tabs = [['Channels', this.list().map(c => ({ t: c.name, pic: 'speaker', get badge() { return me.ch() === c ? 'Chosen' : ''; }, bc: 'ok', d: c.sub + '. In the car: scroll on the right knob of the radio, or press D-pad left and right.', act() { me.set(c, 0); me.tell(c.name + ' is chosen.' + (RADIO.on ? '' : ' Turn on the radio in the Honda to hear it.')); } }))], ['Songs', [{ t: 'Add a song', pic: 'speaker', d: 'Choose a sound file on this computer. You can also drag it into the game window. It stays on this computer.', act: () => this.pick() }, ...list]]];
     if (this.songs.some(s => !s.local)) tabs.push(['Remove', this.songs.filter(s => !s.local).map(s => ({ t: s.name, pic: 'speaker', d: 'Take this song off the radio. The file on the computer is not touched.', act: () => this.remove(s) }))]); return { title: 'Car radio', radio: true, tabs };
   }
 };
@@ -7653,7 +7653,7 @@ const TRACK = {
   place(s) { Object.assign(START, s); Object.assign(car, newCar(s.x, s.z, s.yaw)); P.x = s.x; P.z = s.z; P.yaw = s.yaw; orbit = [0, 0]; },
   enter() {
     if (this.on) return; if (PCAR.sit) { mode = 'walk'; PCAR.leave(); } RING.build(); this.home = { ...START }; this.swap(); BRAKES.force();
-    BLOW.fix(); RING.reset(); RACE.load(); this.place(RING.start); eng.on = true; eng.crank = 0; eng.temp = 75; play(); getIn('car'); toast('Nürburgring Nordschleife. Press R (D-pad right on a controller) to race the red Honda. Or just drive: E for first gear, W to drive.');
+    BLOW.fix(); RING.reset(); RACE.load(); this.place(RING.start); eng.on = true; eng.crank = 0; eng.temp = 75; play(); getIn('car'); toast('Nürburgring Nordschleife. Press R (hold D-pad right on a controller) to race the red Honda. Or just drive: E for first gear, W to drive.');
   },
   leave() { if (!this.on) return; RACE.on = false; BLOW.fix(); this.swap(); BRAKES.force(); this.place(this.home); eng.on = false; play(); getIn('car'); },
   /* På banen tegnes bare det som er ved bilen eller spilleren */
@@ -8935,7 +8935,7 @@ const RACE = {
       T('Red Honda is inside your car', 124 * q, 15, '#ff5a48'); const k = clamp(this.side / 1.6, -1, 1); // rødt skjær i kanten av bildet, sterkest på siden der den røde bilen er
       for (const e of [-1, 1]) { const a = .25 + .22 * k * e, x = e < 0 ? 0 : W, r = g.createLinearGradient(x, 0, x - e * W * .13, 0); r.addColorStop(0, 'rgba(235,30,15,' + a.toFixed(2) + ')'); r.addColorStop(1, 'rgba(235,30,15,0)'); g.fillStyle = r; g.fillRect(e < 0 ? 0 : W * .87, 0, W * .13 + 1, H); }
     } }
-    if (!this.on || this.done) T((PAD.live ? 'D-pad right' : 'R') + ': race the red Honda', (this.on ? 124 : 102) * q, 14);
+    if (!this.on || this.done) T((PAD.live ? 'Hold D-pad right' : 'R') + ': race the red Honda', (this.on ? 124 : 102) * q, 14);
   }
 };
 
@@ -10436,7 +10436,7 @@ const DMG = {
     const c = spot ? spot[0] : at.length ? (at[0] + at[at.length - 1]) / 2 : side ? o : clamp(-lz * .8, -.8, .8), R = spot ? spot[1] : at.length ? clamp((at[at.length - 1] - at[0]) / 2 + .15, .28, side ? 1.1 : 1.3) : .5; D = Math.min(this.CAP[side ? 1 : 0], D * (side ? .85 : 1) * (1 + .35 * (1 - Math.min(1, R)))); // smale ting går lenger inn
     const I = side ? { p: [c, .5, -e * .86], n: [0, 0, e], side: 1, R, Z: .80, D } : { p: [-e * 2.09, .5, c], n: V.norm([e, 0, clamp(lz, -.5, .5) * .5]), side: 0, R, Z: 1.12, D };
     const base = Math.max(this.frame, ...Object.values(this.from)), old = this.hits.find((q, i) => i >= base && q.side === I.side && Math.sign(side ? q.p[2] : q.p[0]) === -e && Math.abs((side ? q.p[0] : q.p[2]) - c) < .45); if (old) { const d0 = old.D, r0 = old.R; old.D = Math.min(this.CAP[side ? 1 : 0], Math.hypot(old.D, D)); old.R = Math.max(old.R, R); if (old.D - d0 < .012 && old.R - r0 < .1) { this.dirty = true; return; } /* knapt noe nytt: ikke bygg bilen på nytt */ } else if (this.hits.length < 16) this.hits.push(I); else return;
-    const had = Object.keys(this.lost).length, wh = this.w.filter(q => q === 2).length; this.build(true); if (this.w.filter(q => q === 2).length > wh) toast(`A wheel came off. ${TRACK.on ? `Press ${PAD.live ? 'D-pad right' : 'R'} to start again.` : FALKEN.tip()}`); this.dirty = true; if (AC && Object.keys(this.lost).length > had) { burst(.08, 2600, 'highpass', .28, .22); burst(.16, 900, 'bandpass', .35, .12); }
+    const had = Object.keys(this.lost).length, wh = this.w.filter(q => q === 2).length; this.build(true); if (this.w.filter(q => q === 2).length > wh) toast(`A wheel came off. ${TRACK.on ? `${PAD.live ? 'Hold D-pad right' : 'Press R'} to start again.` : FALKEN.tip()}`); this.dirty = true; if (AC && Object.keys(this.lost).length > had) { burst(.08, 2600, 'highpass', .28, .22); burst(.16, 900, 'bandpass', .35, .12); }
   },
   /* ---------- Det som ligger på bakken ---------- */
   piece(k, v) { const [c, d] = this.mid(v), i = d[1] <= d[0] && d[1] <= d[2] || k.startsWith('bumper') ? 1 : d[2] <= d[0] ? 2 : 0, pre = i === 1 ? M4.id() : i === 2 ? M4.rx(-Math.PI / 2) : M4.rz(-Math.PI / 2); /* den tynne veien peker opp, så delen legger seg flatt */ this.turn(v, M4.mul(pre, M4.move(...V.mul(c, -1)))); const b = i === 1 ? d : i === 2 ? [d[0], d[2], d[1]] : [d[1], d[0], d[2]]; return { k, mesh: Gfx.mesh(v), c, b: b.map(q => q / 2), a: [i === 2 ? Math.PI / 2 : 0, 0, i === 0 ? Math.PI / 2 : 0] }; },
@@ -11203,7 +11203,7 @@ const BLOW = {
   draw(items, eye) { for (const B of this.all) for (const q of B.L) if (q.late <= 0 && Math.hypot(q.x - eye[0], q.z - eye[2]) < (q.tiny ? q.rest ? 38 : 70 : 260)) items.push({ mesh: q.mesh, m: M4.chain(M4.move(q.x, q.y, q.z), M4.yaw(q.yaw + q.a[1]), M4.rz(q.a[2]), M4.rx(q.a[0])), far: 1 }); },
   /* Juletreet: varsellampene tennes i rask rekkefølge. Piler, fjernlys og drivstoff viser bare det som stemmer (). live = lampene som ellers ville lyst */
   lamps(all, live) { return all.filter((id, i) => /left|right|beam|fuel/.test(id) ? live.includes(id) : this.age > .15 + (i * 7 % all.length) * .035); },
-  hint() { toast(TRACK.on ? `The engine is gone. Press ${PAD.live ? 'D-pad right' : 'R'} to start again.` : `The engine is gone. ${FALKEN.tip()}`); },
+  hint() { toast(TRACK.on ? `The engine is gone. ${PAD.live ? 'Hold D-pad right' : 'Press R'} to start again.` : `The engine is gone. ${FALKEN.tip()}`); },
   /* Hel motor, og alt som lå igjen etter den ryddes bort */
   fix() { if (this.mine) this.drop(this.mine); FX.p = FX.p.filter(o => !o.drop); this.on = false; this.L = []; this.over = this.steam = 0; DOWN.n = 0; DOWN.no = -9; this.prep(); },
   /* ---------- Lyd ---------- */
@@ -12623,6 +12623,45 @@ const RAGE = {
 /* ================= HÅNDKONTROLL =================
  * Vanlig Xbox-oppsett. Tastatur og kontroller kan brukes om hverandre.
  * live = kontrolleren var det siste som ble brukt. Da er styring, gass og brems trinnløse, og tastaturhjelpen er av */
+/* ================= KORSET (D-PAD) =================
+ * 1.1.2027: korset styrer radioen, og gjør det musehjulet gjør i resten av spillet.
+ * I bilen: opp og ned = volum, venstre og høyre = kanal, uansett hvor man ser. Det som lå der før, er flyttet:
+ *   zoom = høyre stikke inn + korset opp/ned, telefon = hold venstre, nytt løp på banen = hold høyre.
+ * Ser man på garasjeradioen, gjelder det samme for den. I traktoren bare når man ser på radioen, ellers løfter korset lasteren.
+ * I menyene gjentar et holdt trykk seg, og lange sider ruller. */
+const DPAD = {
+  HOLD: .45, k: '', t: 0, n: 0, ui: false, rs: 0, msg: '',
+  /* Hvilken radio korset styrer nå */
+  radio() {
+    if (!playing || mapOn || UI.open || REST.k || CRANE.on) return ''; if (mode === 'car') return 'car'; if (mode === 'tractor') return aim && aim.wheel ? 'tractor' : '';
+    return mode === 'walk' && near && near.radio && !HOIST.grab ? 'garage' : '';
+  },
+  /* Kort beskjed på skjermen, men aldri over en annen beskjed */
+  say(s) { const e = $('toast'); if (!e.hidden && e.textContent !== this.msg) return; toast(this.msg = s); toastT = 1.4; },
+  volume(w, n) { if (w === 'garage') GRADIO.volume(n / .05); else radioVolume(n); this.say(`Volume ${Math.round((w === 'garage' ? GRADIO : RADIO).vol * 100)}%`); },
+  channel(w, d) { if (w === 'garage') GRADIO.channel(d); else radioChannel(d); this.say(MUSIC.ch().name); },
+  on: w => w === 'garage' ? GRADIO.on : w === 'tractor' ? TR.radio : RADIO.on,
+  turnOn(w) { if (w === 'garage') GRADIO.click(); else CABIN.radioVol.click(); this.say(MUSIC.ch().name); },
+  /* true = trykket er brukt opp her */
+  press(k) {
+    if (UI.open) return this.menu(k); const s = /^(up|down|left|right)$/.test(k), w = s && this.radio(); if (k === 'rs' && playing && mode === 'car' && !mapOn) { this.rs = 1; return true; }
+    if (s) Object.assign(this, { k, t: 0, n: 0, ui: false, w }); if (!w) return false;
+    if (k === 'up' || k === 'down') { if (w === 'car' && PAD.held(11)) { this.rs = 2; this.zoom = true; return true; } this.zoom = false; if (w !== 'tractor' && !this.on(w)) { if (k === 'up') this.turnOn(w); this.k = ''; } else this.volume(w, k === 'up' ? .05 : -.05); return true; }
+    if (w === 'tractor') return false; if (w === 'garage') { this.channel(w, k === 'left' ? -1 : 1); this.k = ''; } return true; // i bilen kommer kanalen når man slipper, siden et langt trykk er noe annet
+  },
+  menu(k) {
+    if (!/^(up|down|left|right)$/.test(k)) return false; if (!this.again) Object.assign(this, { k, t: 0, n: 0, ui: true }); const d = UI.top.d, y = k === 'up' ? -1 : k === 'down' ? 1 : 0;
+    if (d.eng) { if (!y && this.again) return true; if (ENGUI.show && y) { ENGUI.zoom(y * .07); return true; } return false; }
+    const was = () => [UI.st.length, UI.top && UI.top.sel, UI.top && UI.top.onTabs, PHONE.scr, PHONE.sel, PHONE.page].join(), a = was(); UI.do(k); if (y && UI.open && was() === a) { const e = $('menu').querySelector('.kl, .plist'); if (e) e.scrollTop += y * 80; } return true;
+  },
+  tick(dt) {
+    if (this.rs && !PAD.held(11)) { if (this.rs === 1) ZOOM.reset(); this.rs = 0; } if (!this.k) return; const k = this.k, on = PAD.raw({ up: 12, down: 13, left: 14, right: 15 }[k]), y = k === 'up' ? 1 : k === 'down' ? -1 : 0; this.t += dt;
+    if (this.ui) { if (!on || !UI.open) { this.k = ''; return; } if (this.t > .4 + this.n * .11) { this.n++; this.again = true; try { PAD.press(k); } finally { this.again = false; } } return; }
+    if (!this.w || this.radio() !== this.w) { this.k = ''; return; } if (y) { if (!on) this.k = ''; else if (this.zoom) ZOOM.by(-y * 1.1 * dt); else if (this.t > .35) this.volume(this.w, y * .45 * dt); return; }
+    if (this.w !== 'car') { this.k = ''; return; } if (!on) { this.k = ''; this.channel('car', k === 'left' ? -1 : 1); } else if (this.t > this.HOLD) { if (k === 'left') { this.k = ''; PHONE.open(); } else if (onRing()) { this.k = ''; RACE.start(); } }
+  }
+};
+
 const PAD = {
   x: 0, y: 0, rx: 0, ry: 0, thr: 0, brk: 0, clutch: false, was: [], live: false,
   poll(dt) {
@@ -12633,14 +12672,15 @@ const PAD = {
     this.x = ax(g.axes[0], 1.4); this.y = ax(g.axes[1], 1); this.rx = ax(g.axes[2], 1.5); this.ry = ax(g.axes[3], 1.5); this.thr = b(7) > .04 ? b(7) : 0; this.brk = b(6) > .04 ? b(6) : 0; this.clutch = b(4) > .5;
     if (this.x || this.y || this.thr || this.brk || g.buttons.some(q => q.value > .5)) this.live = true;
     for (const [i, k] of [[0, 'a'], [1, 'b'], [2, 'x'], [3, 'y'], [8, 'back'], [9, 'start'], [11, 'rs'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']]) { const d = b(i) > .5; if (d && !this.was[i]) this.press(k); this.was[i] = d; }
-    if (UI.open && ENG.menu && UI.top.d.eng) ENGUI.stick(this, dt);
-    if (playing && !UI.open) { const s = 2.4 * dt * ZOOM.look(); if (!mapOn && mode !== 'tractor' && !CRANE.on && !(HOIST.grab || (near && near.hj))) { const w = mode === 'car' && aim && aim.wheel, z = (this.held(13) ? 1 : 0) - (this.held(12) ? 1 : 0); if (w) { if (z && aim.hold) aim.wheel(-z * .45 * dt); } else if (z) ZOOM.by(z * 1.1 * dt); /* ser man på en knott på radioen, dreier korset på den */ } if (mode === 'walk' && !CRANE.on) { P.yaw += this.rx * s; P.pitch = clamp(P.pitch - this.ry * s * .7, -1.4, 1.4); } else if (!CRANE.on) { orbit[0] = clamp(orbit[0] + this.rx * s, -2.5, 2.5); orbit[1] = clamp(orbit[1] + this.ry * s * .7, -1, 1.2); } }
+    DPAD.tick(dt); if (UI.open && ENG.menu && UI.top.d.eng) ENGUI.stick(this, dt);
+    if (playing && !UI.open) { const s = 2.4 * dt * ZOOM.look(); if (!mapOn && mode !== 'tractor' && !CRANE.on && !(HOIST.grab || (near && near.hj)) && !DPAD.radio()) { const z = (this.held(13) ? 1 : 0) - (this.held(12) ? 1 : 0); if (z) ZOOM.by(z * 1.1 * dt); } if (mode === 'walk' && !CRANE.on) { P.yaw += this.rx * s; P.pitch = clamp(P.pitch - this.ry * s * .7, -1.4, 1.4); } else if (!CRANE.on) { orbit[0] = clamp(orbit[0] + this.rx * s, -2.5, 2.5); orbit[1] = clamp(orbit[1] + this.ry * s * .7, -1, 1.2); } }
   },
-  held(i) { return !!(this.g && this.g.buttons[i] && this.g.buttons[i].value > .5); },
+  held(i) { return !((i === 12 || i === 13) && DPAD.radio() === 'tractor') && this.raw(i); }, // ser man på radioen i traktoren, står lasteren stille
+  raw(i) { return !!(this.g && this.g.buttons[i] && this.g.buttons[i].value > .5); },
   press(k) {
+    if (DPAD.press(k)) return;
     if (UI.open) { const a = { a: 'select', b: 'back', x: 'reset', start: 'exit' }[k] || (/up|down|left|right/.test(k) ? k : ''); if (UI.top.d.eng) { ENGUI.padKey(k); return; } if (a) UI.do(a); return; }
     if (!playing || REST.k) return; if (k === 'start') { if (mapOn) mapOn = false; else pauseMenu(); return; }
-    if (mode === 'car' && aim && aim.wheel && (k === 'up' || k === 'down')) { if (!aim.hold) aim.wheel(k === 'up' ? .05 : -.05); return; }
     if (k === 'rs') return ZOOM.reset(); if (k === 'left' && !CRANE.on) return PHONE.open();
     if (CRANE.on) { if (k === 'back' || k === 'y') craneKey('KeyF'); return; }
     if (k === 'right' && onRing()) return RACE.start(); if (mode === 'walk') { if (k === 'x' && !foodRight(1)) foodUse(); if (k === 'a') { if (near) near.f(); else if (HELD) putDown(); else if (LOG.saw && !LOG.target) CARRY.dropSaw(); } return; }
@@ -14110,7 +14150,7 @@ const WEAR = {
   home: null, ring: null, get S() { return TRACK.on ? this.ring : this.home; },
   life: (k, f = 'life') => LIFE.life(k, f),
   say(k, t) { if (this.told[k]) return; this.told[k] = 1; toast(t); },
-  fixHint: () => TRACK.on ? `Press ${PAD.live ? 'D-pad right' : 'R'} to start again.` : FALKEN.tip(),
+  fixHint: () => TRACK.on ? `${PAD.live ? 'Hold D-pad right' : 'Press R'} to start again.` : FALKEN.tip(),
 
   /* ---------- Før bilen regnes ut ---------- */
   pre() {
@@ -15241,7 +15281,7 @@ const FALKEN = Object.assign(Object.create(VAN), {
   /* ---------- Bestillingen ---------- */
   say(t, bad) { t = `${this.NAME}: ${t}`; if (UI.open) UI.say(t, bad); else toast(t); },
   /* Hintet andre filer bruker når bilen står fast */
-  tip() { return `Call ${this.NAME} on the phone: ${PAD.live ? 'D-pad left' : 'P'}.`; },
+  tip() { return `Call ${this.NAME} on the phone: ${PAD.live ? 'hold D-pad left' : 'P'}.`; },
   save() { writeSave(this.KEY, { job: this.job, owe: this.owe }); },
   spot: to => to === 'home' ? [START.x, START.z] : [LIFT.x, LIFT.z], where: to => to === 'home' ? 'home' : 'to the car workshop',
   price(to) { const p = this.spot(to); return Math.round((this.BASE + this.METER * Math.hypot(car.x - p[0], car.z - p[1])) / 50) * 50; },
@@ -16725,9 +16765,9 @@ const GRADIO = {
   /* ---------- I spillet ---------- */
   targets() {
     if (TRACK.on || !this.m || Math.hypot(P.x - this.X, P.z - this.Z) > 4) return []; const K = i => [{ mesh: this.m.knob, m: this.M(this.KN[i], .097, .111) }], n = MUSIC.ch().name;
-    return [{ l: time - this.show < 1.2 ? `Volume ${Math.round(this.vol * 100)}%` : this.on ? 'Scroll: volume. Click: off' : 'Turn on radio', r: 2.6, small: 1, hold: 1, out: K(0), f: () => this.click(), wheel: q => this.volume(q) },
-      { l: this.on ? time - this.chShow < 2 ? n : 'Scroll: change channel' : 'Turn on radio', r: 2.6, small: 1, hold: 1, out: K(1), f: () => this.channel(1), wheel: q => this.spin(q) },
-      { l: this.on ? n : 'Turn on radio', r: 2.6, hold: 1, out: [{ mesh: this.m.body, m: this.M() }], f: () => this.click() }];
+    return [{ l: time - this.show < 1.2 ? `Volume ${Math.round(this.vol * 100)}%` : this.on ? PAD.live ? 'D-pad up and down: volume. A: off' : 'Scroll: volume. Click: off' : 'Turn on radio', r: 2.6, radio: 1, small: 1, hold: 1, out: K(0), f: () => this.click(), wheel: q => this.volume(q) },
+      { l: this.on ? time - this.chShow < 2 ? n : PAD.live ? 'D-pad left and right: change channel' : 'Scroll: change channel' : 'Turn on radio', r: 2.6, radio: 1, small: 1, hold: 1, out: K(1), f: () => this.channel(1), wheel: q => this.spin(q) },
+      { l: this.on ? n : 'Turn on radio', r: 2.6, radio: 1, hold: 1, out: [{ mesh: this.m.body, m: this.M() }], f: () => this.click() }];
   },
   draw(add) {
     if (TRACK.on || !this.m) return; this.turned += (this.turn - this.turned) * .25; add(this.m.body, this.M()); add(this.m.knob, M4.mul(this.M(this.KN[0], .097, .111), M4.rz((.5 - this.vol) * 4.9))); add(this.m.knob, M4.mul(this.M(this.KN[1], .097, .111), M4.rz(-this.turned * .52)));
@@ -17042,7 +17082,7 @@ const toRing = () => { const a = audio, g = grabMouse; audio = () => null; grabM
 function soundModule(ctx, code) { return ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'application/javascript' }))).catch(() => ctx.audioWorklet.addModule('data:application/javascript;charset=utf-8,' + encodeURIComponent(code))); }
 TRACK.leave = () => { }; PHONE.open = () => { };
 /* Løpet mot den røde bilen starter rett fra menyen: R på tastatur, X på kontroller, eller det første kortet */
-const goRace = () => { play(); RACE.start(); }, raceCard = { t: 'Race the red Honda', pic: 'ring', get d() { return `The red Honda drives a ${RACE.TIME[RACE.fast]} lap beside you${RACE.fast ? '' : ', or 7:55 if you choose Turbo under Tuning'}. R starts and restarts the race. On a controller: A here, D-pad right while driving.`; }, act: goRace };
+const goRace = () => { play(); RACE.start(); }, raceCard = { t: 'Race the red Honda', pic: 'ring', get d() { return `The red Honda drives a ${RACE.TIME[RACE.fast]} lap beside you${RACE.fast ? '' : ', or 7:55 if you choose Turbo under Tuning'}. R starts and restarts the race. On a controller: A here, or hold D-pad right while driving.`; }, act: goRace };
 const uiDo = UI.do; UI.do = function (a) { return a === 'reset' && this.top.d.race ? goRace() : uiDo.call(this, a); };
 const ringCard = { t: 'Drive Nürburgring', pic: 'ring', d: 'Honda Civic Type R EK9 on the whole Nordschleife, 20.7 km. Esc opens the menu, where you can tune the car and change the physics.', act: () => play() };
 const toStart = { t: 'Back to the start', pic: 'ring', d: 'Puts the car on the start straight and starts the lap time again.', act() { RACE.on = false; BLOW.fix(); RING.reset(); TRACK.place(RING.start); marks.last = null; mode = 'car'; eng.on = true; play(); } };
@@ -17050,13 +17090,13 @@ const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.o
 /* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, klokka i Options */
 RINGTUNING.RIMPICK = false; PHYTEST.start();
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes and tyres. Everything is free here.'), physicsCard = open('Physics test', 'pt_34', 'physicsTest', 'Turn the driving physics on and off. Everything is on from the start, and that is harder.'), common = () => [tuningCard, physicsCard, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 17:00', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 17:06', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
   MENUS.options = () => { const d = o(), L = k => (d.tabs.find(q => q[0] === k) || [k, []])[1]; d.tabs = [['Options', [...L('Game').filter(q => q.t !== 'Credits'), nightCard, ...L('Driving').filter(q => !/^(Driving help|Weather)$/.test(q.t)), ...L('Game').filter(q => q.t === 'Credits')]]]; return d; };
-  MENUS.controls = () => { const d = c(), L = { H: 'Put the car back on the road', R: 'Start the race against the red Honda again', Back: 'Put the car back on the road', 'D-pad right': 'Start the race again' };
-    d.keys = d.keys.filter(([h]) => /^(In the car|Controller)$/.test(h)).map(([h, l]) => [h, l.map(([k, n]) => [k, L[k] || n.replace(/ (On foot|In the tractor|At the timber crane):.*$/, '').replace('Steer, or walk', 'Steer')]).filter(([k, n]) => !/project car|tractor|crane|phone|falken|forks/i.test(k + n))]); return d; }; }
+  MENUS.controls = () => { const d = c(), L = { H: 'Put the car back on the road', R: 'Start the race against the red Honda again', Back: 'Put the car back on the road', 'D-pad right': 'Hold: start the race again' };
+    d.keys = d.keys.filter(([h]) => /^(In the car|Controller)$/.test(h)).map(([h, l]) => [h, l.map(([k, n]) => [k, L[k] || n.replace(/ (On foot|In the tractor|At the timber crane):.*$/, '').replace('Steer, or walk', 'Steer')]).filter(([k, n]) => !/project car|tractor|crane|phone|falken|forks|D-pad at a radio/i.test(k + n))]); return d; }; }
 function bootTest() {
   setStyle('look', STYLE.look); if (!load()) return; toRing(); $('loading').remove(); UI.show(MENUS.start()); requestAnimationFrame(loop);
 }
@@ -17082,7 +17122,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798819239912', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798819619211', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
