@@ -2200,7 +2200,8 @@ const AID = { burn: true, steer: 1, abs: true, tc: true };
  * LIFT = hvor lite bilen må bremses av motoren før bakenden er lett (før 4, lavere kommer tidligere). REAR = hvor mye grep bak som da blir borte (før .2). Gir man gass igjen, kommer vekten og grepet bak tilbake. FAR = hvor langt forhjulene kan dreies i høy fart med kontroller, KEY med tastatur (før .65).
  * ROLL = grep bak som blir borte mens karosseriet velter over fra side til side. TUG = hvor mye av forhjulenes grep turboen kan dra rattet med, NA = det samme uten turbo.
  * UP, UP2, DOWN = hvor fort foten går ned og opp på tastatur (per sekund), sakte i den øverste delen, så korte slipp gir halv gass. TRIG = finere start på avtrekkeren. (anslag) */
-const FEEL = { LIFT: 2.5, REAR: .22, FAR: .95, KEY: .8, ROLL: .2, TUG: .6, NA: .2, UP: 9, UP2: 2.2, DOWN: 5, TRIG: 1.35 };
+// GEAR: hvor mye turboen drar i rattet i 1., 2., 3., 4. og 5. gir (01.01.2027: nesten ikke i de lave, litt skummelt i 4. og 5.). 1 er hele draget i TUG. 5. gir har høyt tall fordi hjulene nesten ikke spinner der. TOP: mer enn dette drar den aldri
+const FEEL = { LIFT: 2.5, REAR: .22, FAR: .95, KEY: .8, ROLL: .2, TUG: .6, NA: .2, GEAR: [0, .1, .1, .1, .6, 1.6], TOP: .3, UP: 9, UP2: 2.2, DOWN: 5, TRIG: 1.35 };
 /* ABS på hvert hjul. front og rear = hvor mye hjulet får gli før bremsen begynner å slippe, band = hvor fort den slipper helt.
  * Bakhjulene holdes godt under beste grep (SX), så de har grep igjen sidelengs, slik bremsefordelingen gjør på en ekte bil. Før slapp ABS først ved .15, og aldri mer enn til en fjerdedel av kraften:
  * da låste det lette bakhjulet seg likevel, og bakenden gled ut når man bremset hardt fra 200 og svingte. Målt i physics/bremser.md. (anslag) */
@@ -2286,7 +2287,7 @@ function stepCar(c, inp, dt, surface) {
   else if (inp.analog) c.thr += (Math.pow(inp.thr, FEEL.TRIG) - c.thr) * Math.min(1, dt * 14);
   else c.thr = clamp(c.thr + clamp(inp.thr - c.thr, -FEEL.DOWN * dt, (c.thr < .45 ? FEEL.UP : FEEL.UP2) * dt), 0, 1);
   // Momentstyring: er forhjulene nær grensa for grepet på full gass, drar drivkraften i rattet. Siden skifter med veien, litt oftere mot høyre. Slipper man gassen eller girer, er det borte
-  c.way += Math.abs(c.vx) * dt; const pull = PHY[33] && c.gear > 0 && !inp.clutch && c.shT <= 0 && c.vx > 4 ? smooth(.1, .6, Math.max(c.kap[0], c.kap[1]) / SX) * smooth(.4, .95, c.thr) * (E.turbo ? FEEL.NA + (FEEL.TUG - FEEL.NA) * (c.boost || 0) : FEEL.NA) * (1 - .7 * HELP.level) * clamp(.3 + .8 * Math.sin(c.way / 21) + .4 * Math.sin(c.way / 8.3 + 1), -1, 1) : 0; c.tug += (pull - c.tug) * Math.min(1, dt * 9);
+  c.way += Math.abs(c.vx) * dt; const pull = PHY[33] && c.gear > 0 && !inp.clutch && c.shT <= 0 && c.vx > 4 ? smooth(.1, .6, Math.max(c.kap[0], c.kap[1]) / SX) * smooth(.4, .95, c.thr) * (E.turbo ? FEEL.NA + (FEEL.TUG - FEEL.NA) * (c.boost || 0) : FEEL.NA) * (FEEL.GEAR[c.gear] || 0) * (1 - .7 * HELP.level) * clamp(.3 + .8 * Math.sin(c.way / 21) + .4 * Math.sin(c.way / 8.3 + 1), -1, 1) : 0, tugTo = clamp(pull, -FEEL.TOP, FEEL.TOP); c.tug += (tugTo - c.tug) * Math.min(1, dt * 9);
   c.brk += (inp.brk * kb - c.brk) * Math.min(1, dt * 12);
   if (E.turbo) { const to = c.thr > .2 ? 1 : 0; c.boost = (c.boost || 0) + (to - (c.boost || 0)) * Math.min(1, dt / E.turbo.lag / (to ? 1 : 1.7)); } const grab = E.turbo ? Math.max(1, E.turbo.grab) : E.power;
   const hill = inp.hill || FLAT, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), jolt = hill.bump || inp.bump || EVEN, mu0 = [], drag = []; let tb = E.tyre ? 0 : 1; // tb: bremsene tar så hardt som dekkene tåler (tyres.js)
@@ -16735,7 +16736,7 @@ const PHYTEST = {
   LIST: {
     31: ['Main', 'Weight on the springs', 'The weight moves when you brake, turn and lift off. Off: the car feels flat and steady.'],
     32: ['Main', 'You control the grip', 'Too much throttle makes the front wheels spin and push wide. Off: the game eases off for you.'],
-    33: ['Main', 'Turbo pulls the wheel', 'With the turbo, full throttle pulls the car to one side. Off: it goes straight.'],
+    33: ['Main', 'Turbo pulls the wheel', 'With the turbo, full throttle pulls the car a little to one side in 4th and 5th gear. Off: it goes straight.'],
     34: ['Main', 'Rear end can slide', 'The rear steps out if you lift off in a corner. Off: the rear stays in place more.'],
     19: ['More', 'Wheelspin and slides', 'The tyres can lose their grip on the road. Off: much more grip.'],
     20: ['More', 'Slippery grass and gravel', 'Less grip beside the road. Off: almost like driving on the road.'],
@@ -17035,7 +17036,7 @@ const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.o
 /* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, klokka i Options */
 RINGTUNING.RIMPICK = false; PHYTEST.start();
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes and tyres. Everything is free here.'), physicsCard = open('Physics test', 'pt_34', 'physicsTest', 'Turn the driving physics on and off. Everything is on from the start, and that is harder.'), common = () => [tuningCard, physicsCard, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 16:40', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 16:51', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
@@ -17067,7 +17068,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798818056100', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798818719410', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
