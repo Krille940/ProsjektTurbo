@@ -16708,7 +16708,7 @@ const engineCard = (id, t, app, sub, d) => ({ t, app, sub, d, bc: 'ok', get badg
 const engines = () => { const T = TURBO.T[0]; return [engineCard('', 'NA', 'engB16', 'No turbo', 'The normal engine, without a turbo.'), engineCard(T.id, 'Turbo', 'engB16T', TURBO.peak(T) + ' hp', 'The same engine with a turbo. Much faster, and harder to drive.')]; };
 const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.on ? 'Night ' : 'Day ') + clockText(); }, bc: 'ok', d: 'Change between day and night.', act: toggleNight };
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Change tyres, size, rims, brakes and differential. Everything is free here.'), common = () => [open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls'), nightCard];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 15:58', tabs: [['Nürburgring', [raceCard, ringCard, ...engines(), tuningCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 16:03', tabs: [['Nürburgring', [raceCard, ringCard, ...engines(), tuningCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, tuningCard, ...engines(), toStart, ...common()]]] });
 /* Turbo har sine egne kort, så den er tatt ut av Tuning. Options og Controls viser bare det som gjelder banen */
 { const t = MENUS.ringTuning, o = MENUS.options, c = MENUS.controls; MENUS.ringTuning = () => { const d = t(); d.tabs = d.tabs.filter(q => q[0] !== 'Turbo'); return d; };
@@ -16737,5 +16737,15 @@ for (const n of ['pointerdown', 'pointerup', 'keydown']) addEventListener(n, () 
 document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^default-src/.test(e.effectiveDirective || e.violatedDirective) || MUSIC.blocked) return; MUSIC.blocked = true; MUSIC.stopSource(); clearTimeout(MUSIC.wait); MUSIC.state = ''; RADIO.chShow = time; });
 { const live = MUSIC.live, words = radioWords; MUSIC.live = function (c, plain) { if (this.blocked) { this.state = ''; clearTimeout(this.wait); return; } if (noTouch()) { this.held = true; this.state = 'CLICK FOR SOUND'; clearTimeout(this.wait); tellClick(); return; } live.call(this, c, plain); };
   radioWords = function () { const w = words(); return w && w.b && MUSIC.blocked && !MUSIC.ch().mine ? { ...w, b: 'NOT ON THIS PAGE' } : w; }; }
+
+/* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten beskjed øverst til venstre og ett svakt pling.
+ * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
+const NEWS = { mine: '1798815818784', seen: '', until: 0, el: null,
+  async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (/^\d{13}$/.test(v) && +v > +this.mine && v !== this.seen) { this.seen = v; this.show(); } } catch (e) { } },
+  show() {
+    if (!this.el) { const e = this.el = document.createElement('div'); e.id = 'news'; e.textContent = 'New version ready. Press F5 when you want it.'; e.style.cssText = 'position:fixed;left:14px;top:14px;z-index:98;pointer-events:none;background:#1b2024d0;color:#fff;padding:6px 12px;border-left:3px solid #f3c12f;border-radius:3px;font-size:14px'; document.body.append(e); setInterval(() => { e.hidden = playing && performance.now() > this.until; }, 300); }
+    this.until = performance.now() + 20000; this.el.hidden = false; if (AC && AC.state === 'running') blip(1320, .35, .03, 'sine');
+  } };
+if (/\.github\.io$|^127\.0\.0\.1$/.test(location.hostname)) { setInterval(() => NEWS.look(), 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) NEWS.look(); }); }
 </script>
 </body></html>
