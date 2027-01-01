@@ -2259,10 +2259,18 @@ function keyHelp(c, inp) {
 
 /* Dreiemoment ved full gass. E.turbo settes av turbo.js: egen momentkurve, og c.boost (0 til 1) er hvor mye av trykket som er bygd opp */
 const motorNm = (E, c, rpm) => { const a = table(E.tq, rpm); return E.turbo ? a + (table(E.turbo.tq, rpm) - a) * (c.boost || 0) : a * E.power; };
+/* AVTREKKEREN VELGER TURTALL (01.01.2027). Før ga halv gass nesten samme kraft på alle turtall. Da fantes det ikke noe turtall motoren kunne bli liggende på: den sank sakte hele tiden, eller gikk på sperra.
+ * På en ekte motor slipper et halvåpent spjeld inn for lite luft på høyt turtall, så kraften faller til turtallet står stille. free = turtall i fri eller med clutchen inne, gear = turtallet motoren søker mot i gir, K = hvor hardt (Nm per omdreining), MAX = taket (Nm).
+ * Gjelder bare avtrekkeren på kontrolleren mellom FROM og TO. Full gass, sluppet gass og tastatur er som før. I harde svinger (side, fra .25 til .6 g) slipper den taket, så lett gass holder bakenden på plass som før. Turboen bygger trykk etter hvor mye gass man gir. (anslag) */
+const TRIGGER = { FROM: .03, TO: .97, free: [[0, 850], [.1, 1500], [.9, 8300], [1, 8600]], gear: [[0, 1500], [.4, 4500], [.5, 6000], [.6, 7300], [.7, 8300], [.8, 9000], [1, 9500]], Kf: .1, K: .05, MAX: 50, UP: 12 };
+function triggerNm(te, p, full, grip, rpm, open, side) {
+  const T = TRIGGER, drag = 12 + rpm * .0055; if (open) return clamp(T.Kf * (table(T.free, p) - rpm), -drag, full * Math.max(.25, p));
+  const k = full / 150, w = smooth(.05, .25, p) * (1 - smooth(.85, T.TO, p)), a = clamp(T.K * k * (table(T.gear, p) - rpm), -T.MAX * k, T.UP) * w * (1 - side); return clamp(te + a * (a > 0 ? grip : 1), -drag, Math.max(te, full * grip));
+}
 function newCar(x, z, yaw) {
   return { x, z, yaw, vx: 0, vy: 0, r: 0, we: EK9.idle * Math.PI / 30, w: [0, 0, 0, 0], gear: 0, steer: 0, thr: 0, brk: 0, shT: 0, cut: false,
     ax: 0, ay: 0, sax: 0, say: 0, Fz: [0, 0, 0, 0], slip: [0, 0, 0, 0], kap: [0, 0, 0, 0], surf: ['asphalt', 'asphalt', 'asphalt', 'asphalt'], spin: [0, 0, 0, 0], crunch: false,
-    sIn: 0, tug: 0, way: 0, ro: 0, vro: 0, po: 0, vpo: 0, axf: 0, ayf: 0, temp: [20, 20, 20, 20], slide: [0, 0, 0, 0], smoke: [0, 0, 0, 0], loose: [0, 0, 0, 0], burn: false };
+    sIn: 0, pd: 0, tug: 0, way: 0, ro: 0, vro: 0, po: 0, vpo: 0, axf: 0, ayf: 0, temp: [20, 20, 20, 20], slide: [0, 0, 0, 0], smoke: [0, 0, 0, 0], loose: [0, 0, 0, 0], burn: false };
 }
 const carRpm = c => c.we * 30 / Math.PI;
 const wheelPos = i => [i < 2 ? EK9.a : -EK9.b, i % 2 ? EK9.track / 2 : -EK9.track / 2];
@@ -2303,9 +2311,10 @@ function stepCar(c, inp, dt, surface) {
   if (!self) c.thr += (inp.thr * kg - c.thr) * Math.min(1, dt * 14);
   else if (inp.analog) c.thr += (Math.pow(inp.thr, FEEL.TRIG) - c.thr) * Math.min(1, dt * 14);
   else c.thr = clamp(c.thr + clamp(inp.thr - c.thr, -FEEL.DOWN * dt, (c.thr < .45 ? FEEL.UP : FEEL.UP2) * dt), 0, 1);
+  c.pd = inp.analog ? c.pd + (inp.thr - c.pd) * Math.min(1, dt * 14) : 0; const trig = c.pd > TRIGGER.FROM && c.pd < TRIGGER.TO, curve = smooth(.25, .6, Math.abs(c.ay) / G); // avtrekkeren, se TRIGGER
   torqueSteer(c, inp, dt);
   c.brk += (inp.brk * kb - c.brk) * Math.min(1, dt * 12);
-  if (E.turbo) { const to = c.thr > .2 ? 1 : 0; c.boost = (c.boost || 0) + (to - (c.boost || 0)) * Math.min(1, dt / E.turbo.lag / (to ? 1 : 1.7)); } const grab = E.turbo ? Math.max(1, E.turbo.grab) : E.power;
+  if (E.turbo) { const to = trig ? smooth(.1, .6, c.thr) : c.thr > .2 ? 1 : 0; c.boost = (c.boost || 0) + (to - (c.boost || 0)) * Math.min(1, dt / E.turbo.lag / (to > (c.boost || 0) ? 1 : 1.7)); } const grab = E.turbo ? Math.max(1, E.turbo.grab) : E.power;
   const hill = inp.hill || FLAT, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), jolt = hill.bump || inp.bump || EVEN, mu0 = [], drag = []; let tb = E.tyre ? 0 : 1; // tb: bremsene tar så hardt som dekkene tåler (tyres.js)
   for (let i = 0; i < 4; i++) {
     const [px, py] = wheelPos(i), s = surface(c.x + cs * px - sn * py, c.z + sn * px + cs * py);
@@ -2333,6 +2342,7 @@ function stepCar(c, inp, dt, surface) {
     // Foten letter bare på høyt turtall, så motoren ikke dør ut når hjulene tar tak
     const kMax = Math.max(c.kap[0], c.kap[1]), foot = 1 - (1 - footMin) * smooth(FOOT.low, FOOT.high, rpm);
     let te = (top * c.thr * (AID.tc && !c.burn ? Math.min(clamp(1 - (kMax - 0.25), tcMin, 1), clamp(1 - (kMax - FOOT.from) * FOOT.ease, foot, 1)) : 1) * motorNm(E, c, rpm) * (X ? X.pow : 1)) -(1 - c.thr) * (12 + rpm * 0.0055);
+    if (trig && !c.burn) te = triggerNm(te, c.pd, motorNm(E, c, rpm) * (X ? X.pow : 1), top * (kMax > FOOT.from ? clamp(1 - (kMax - FOOT.from) * 3, 0, 1) : 1), rpm, open, curve);
     if (rpm < E.idle) te += (E.idle - rpm) * 0.35;
     const wc = (c.w[0] + c.w[1]) / 2, sync = Math.abs(c.we - wc * ratio) < 12, side = wc * ratio * 30 / Math.PI;
     // Clutchen slurer bare når bilen starter fra (nesten) stillestående. Har den først grepet, følger motoren hjulene, også ved full gass på lavt turtall
@@ -7069,7 +7079,7 @@ try { const o = JSON.parse(localStorage.getItem('prosjektturbo-zoom')); for (con
 const HELMET = {
   /* Faste verdier. hadde en bar (C) å stille dem med, og ville ha den bort da tallene var funnet (31.12.2026). up, fwd, side = cm fra vanlig hodeplass (HEAD i cabin.js). tilt = grader opp. fov = grader i høyden. move og lens = prosent */
   cars: {
-    car: { name: 'EK9', up: 0, fwd: 26, side: 0, tilt: -7, fov: 100, move: 150, slide: 45, lens: 30 }, // TALL. Plassen (up, fwd, tilt) valgte på nytt 01.01.2027, for den nye bilmodellen har lavere overkant på ruta (før: 4, 16, -6). Resten er fasit for alle kjøretøy. Bilde og oppskrift: mappa helmet-cam
+    car: { name: 'EK9', up: 0, fwd: 26, side: 0, tilt: -7, fov: 100, move: 150, slide: 45, lens: 30, fast: [60, 100, .5] }, // TALL. Plassen (up, fwd, tilt) valgte på nytt 01.01.2027, for den nye bilmodellen har lavere overkant på ruta (før: 4, 16, -6). Resten er fasit for alle kjøretøy. Bilde og oppskrift: mappa helmet-cam
     tractor: { name: 'John Deere', up: -10, fwd: -10, side: 0, tilt: -8, fov: 100, move: 150, slide: 45, lens: 30 } // plassen er stilt inn etter bildet fra EK9, resten er likt
   },
   /* KROPPEN I SETET, i meter. gas = presses bakover, brake = skyves fram, side = glir ut av svingen, both = hvor mye ekstra når han bremser og svinger samtidig.
@@ -7081,6 +7091,8 @@ const HELMET = {
   upv: null, eye: null, dir: null, post: null,
   /* Tallene for bevegelsene (anslag). w = hvor stiv nakken er (rad/s), z = hvor fort den roer seg. 1 = den går rett dit den skal og stopper, uten å svinge fram og tilbake */
   N: { x: [15, 1], y: [15, 1], z: [7, 1], p: [16, 1], r: [6, 1] },
+  /* Roligere hode i høy fart. fast = [fra km/t, til km/t, så mye som er igjen].  (01.01.2027): fint i svinger i 60, altfor mye i 100. Gjelder krefter, glidning i setet og dumper, men ikke krasj */
+  quiet(c) { const q = this.cars[mode].fast; return q ? 1 - (1 - q[2]) * smooth(q[0] / 3.6, q[1] / 3.6, Math.hypot(c.vx, c.vy)) : 1; },
   s: {}, seat: null, was: null, dist: 0, calm: 1,
   get active() { return !!this.cars[mode] && !VIEW.third; },
   /* Hvordan kjøretøyet beveger seg akkurat nå: fart, dreining, krefter (m/s²), underlag, og farten til karosseriet på fjærene [opp, nikk, rull] */
@@ -7095,22 +7107,22 @@ const HELMET = {
   kick(k, v) { this.s[k][1] += v; },
   step(dt, c) {
     const was = this.was, S = this.s; this.was = c; if (!was || Math.hypot(c.x - was.x, c.z - was.z) > 5) { this.reset(); this.was = c; return; } // flyttet til et annet sted
-    const v = Math.hypot(c.vx, c.vy);
+    const v = Math.hypot(c.vx, c.vy), Q = this.quiet(c);
     // Støt: farten endrer seg mye mer enn dekkene kan få til. Da er det en kollisjon, og hodet slenger ordentlig
     const hx = (c.vx - was.vx) / dt - c.vy * c.r - c.ax, hy = (c.vy - was.vy) / dt + c.vx * c.r - c.ay; if (Math.hypot(hx, hy) * dt > 1.2) { this.kick('x', clamp(-hx * dt * .2, -2, 2)); this.kick('z', clamp(-hy * dt * .2, -1.6, 1.6)); this.kick('p', clamp(hx * dt * .35, -3, 3)); this.kick('r', clamp(-hy * dt * .3, -2.5, 2.5)); }
     if (c.bang && !was.bang) { this.kick('p', 2.4); this.kick('y', .5); this.kick('r', 1.2); }
     // Dumper: bare det karosseriet faktisk gjør på fjærene. Små ujevnheter tar nakken nesten helt bort, store slipper igjennom
     let up = 0; if (c.body && was.body) { const a = clamp((c.body[0] - was.body[0]) / dt, -20, 20), big = Math.max(0, Math.abs(a) - 5) * Math.sign(a); up = a * .7 + big * .8; } else if (this.rough[c.ground]) { this.dist = (this.dist + v * dt) % 1e5; const d = this.dist; up = this.rough[c.ground] * smooth(1, 14, v) * (Math.sin(d * 1.1) + Math.sin(d * .47 + 2)); }
     // Kreftene: hodet lener seg dit bilen dytter det, og blir der så lenge kraften varer. 1 g gir ca. 2 cm og 1 til 1,5 grader, og halvparten på brems
-    const B = c.ax < 0 ? .5 : 1, to = { x: clamp(-c.ax * .0021, -.026, .02) * B, y: 0, z: clamp(-c.ay * .0022, -.026, .026), p: clamp(c.ax * .0021, -.024, .014) * B, r: clamp(-c.ay * .0014, -.016, .016) }, push = { x: 0, y: -up, z: 0, p: -up * .9, r: 0 };
+    const B = c.ax < 0 ? .5 : 1, to = { x: clamp(-c.ax * .0021, -.026, .02) * B, y: 0, z: clamp(-c.ay * .0022, -.026, .026), p: clamp(c.ax * .0021, -.024, .014) * B, r: clamp(-c.ay * .0014, -.016, .016) }, push = { x: 0, y: -up * Q, z: 0, p: -up * Q * .9, r: 0 }; for (const k in to) to[k] *= Q;
     const n = Math.max(1, Math.ceil(dt * 240)), e = dt / n; for (const k in this.N) { const [f, z] = this.N[k], q = S[k]; for (let i = 0; i < n; i++) { q[1] += (f * f * (to[k] - q[0]) - 2 * z * f * q[1] + push[k]) * e; q[0] += q[1] * e; } }
     for (const [k, m] of [['x', .09], ['y', .04], ['z', .08], ['p', .10], ['r', .10]]) if (Math.abs(S[k][0]) > m) { S[k][0] = Math.sign(S[k][0]) * m; S[k][1] = 0; } // nakken stopper
   },
   /* Hele kroppen glir i setet. Den blir liggende så lenge kraften varer, og føreren drar seg litt inn igjen når det varer lenge */
   body(dt, c) {
-    const T = this.SEAT[mode], B = this.seat; B.grip += (c.grip - B.grip) * Math.min(1, dt * 7); const fx = c.ax / 9.81 * B.grip, fz = c.ay / 9.81 * B.grip, gas = Math.max(0, fx), brk = Math.max(0, -fx), out = Math.max(0, Math.abs(fz) - T.hold) / (1 - T.hold), more = 1 + T.both * smooth(.05, .4, brk * out);
+    const T = this.SEAT[mode], B = this.seat; B.grip += (c.grip - B.grip) * Math.min(1, dt * 7); const fx = c.ax / 9.81 * B.grip, fz = c.ay / 9.81 * B.grip, gas = Math.max(0, fx), brk = Math.max(0, -fx), out = Math.max(0, Math.abs(fz) - T.hold) / (1 - T.hold), more = (1 + T.both * smooth(.05, .4, brk * out)) * this.quiet(c);
     B.arm += (smooth(.35, .9, Math.hypot(fx, fz)) - B.arm) * Math.min(1, dt * .8); const pull = 1 - .2 * B.arm;
-    const x = brk ? Math.min(1.15, brk / .85) * T.brake * more * pull : -T.gas * (1 - Math.exp(-gas / .2)), z = -Math.sign(fz) * Math.min(1.15, out) * T.side * more * pull;
+    const x = brk ? Math.min(1.15, brk / .85) * T.brake * more * pull : -T.gas * (1 - Math.exp(-gas / .2)) * this.quiet(c), z = -Math.sign(fz) * Math.min(1.15, out) * T.side * more * pull;
     const n = Math.max(1, Math.ceil(dt * 240)), e = dt / n; for (const [q, to, w] of [[B.x, x, x > B.x[0] ? 8 : 6], [B.z, z, Math.abs(z) > Math.abs(B.z[0]) ? 5 : 4]]) for (let i = 0; i < n; i++) { q[1] += (w * w * (to - q[0]) - 1.8 * w * q[1]) * e; q[0] += q[1] * e; }
   },
   /* Kalles fra camera() i game.js. b = kjøretøyets plass. Gir øyet og punktet det ser på, og setter upv og fov */
@@ -17366,7 +17378,7 @@ function camera(dt) {
 }
 const SHELLM = M4.mul(M4.move(115, .28, 514.6), M4.yaw(Math.PI / 2)), bikeBase = () => { const B = VEH.bike; return M4.chain(M4.move(B.x, 0, B.z), M4.yaw(B.yaw), M4.rx(mode === 'bike' ? clamp(B.v * B.st * .28, -.5, .5) : -.12)); };
 function draw(dt) {
-  const [eye, tgt, focus] = W.view ? W.view : EAR = camera(dt), vp = M4.mul(M4.persp(fov, cv.width / cv.height, .12, 4000), M4.look(eye, tgt, FLY.on && !W.view ? FLY.up : HELMET.active && !W.view ? HELMET.upv : onRing() && mode === 'car' && !W.view && !VIEW.third ? RING.up() : undefined)), still = SHAKE.still = carBase(), base0 = SHAKE.mat(still), base = DMG.cabM(base0), items = [], glass = [], add = (mesh, m) => items.push({ mesh, m });
+  const [eye, tgt, focus] = W.view ? W.view : EAR = camera(dt), vp = M4.mul(M4.persp(fov, cv.width / cv.height, mode === 'car' && HELMET.active && !W.view ? .07 : .12 /* nærmere i bilen, ellers klippes det hull i taket øverst i hjørnene */, 4000), M4.look(eye, tgt, FLY.on && !W.view ? FLY.up : HELMET.active && !W.view ? HELMET.upv : onRing() && mode === 'car' && !W.view && !VIEW.third ? RING.up() : undefined)), still = SHAKE.still = carBase(), base0 = SHAKE.mat(still), base = DMG.cabM(base0), items = [], glass = [], add = (mesh, m) => items.push({ mesh, m });
   const own = PCAR.sit ? PCAR.old.m : still; add(BLOW.on && !DMG.on ? M.wreck : M.body, own); if (BLOW.on && DMG.torn()) add(DMG.torn(), own); DMG.draw(add, items, eye, own); if (!PCAR.sit) BLOW.draw(items, eye); add(PCAR.sit ? DMG.dash0() : M.dashb, base0); if (M.body2) add(M.body2, own); if (mode !== 'car' || VIEW.third || PCAR.sit || CHAS.drops) glass.push({ mesh: M.glass, m: own }); /* inne i bilen synes bare regndråpene */ PCAR.draw(add, glass, own);
   add(M.lift, M4.move(LIFT.x, LIFT.low + LIFT.h, LIFT.z)); LIFTB.draw(add); const axle = carAxles();
   if (!PCAR.sit) for (let i = 0; i < 4; i++) { const [x, z] = wheelPos(i); const w = FORKS.wheel(i, onGround(M4.chain(M4.move(car.x, axle[i < 2 ? 0 : 1] + (onRing() ? RIDE.w ? RIDE.w[i] : 0 : SOIL.carY(i) + BODY.u[i]), car.z), M4.yaw(car.yaw), M4.move(x, WHEELR - CHAS.drop(i), z), ...DMG.bent(i), M4.yaw(i < 2 ? car.steer : 0)))); if (!DMG.off(i)) add(CHAS.wheel(i), M4.chain(w, M4.rz(-car.spin[i]), RIMS.side(z))); BRAKES.draw(add, w, i < 2, z, car.spin[i]); }
@@ -17432,7 +17444,7 @@ const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.o
 /* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, klokka i Options */
 RINGTUNING.RIMPICK = false; PHYTEST.start();
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes and tyres. Everything is free here.'), physicsCard = open('Physics test', 'pt_34', 'physicsTest', 'Turn the driving physics on and off. Everything is on from the start, and that is harder.'), common = () => [tuningCard, physicsCard, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 18:54', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 19:02', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
@@ -17464,7 +17476,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798826060379', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798826570606', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
