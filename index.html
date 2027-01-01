@@ -2008,6 +2008,10 @@ const tyreCurve = (s, C = 1.45) => Math.sin(C * Math.atan(Math.tan(Math.PI / 2 /
 
 /* Hjelp til spilleren. steer 1 = ny styring, 0 = den gamle */
 const AID = { burn: true, steer: 1, abs: true, tc: true };
+/* ABS på hvert hjul. front og rear = hvor mye hjulet får gli før bremsen begynner å slippe, band = hvor fort den slipper helt.
+ * Bakhjulene holdes godt under beste grep (SX), så de har grep igjen sidelengs, slik bremsefordelingen gjør på en ekte bil. Før slapp ABS først ved .15, og aldri mer enn til en fjerdedel av kraften:
+ * da låste det lette bakhjulet seg likevel, og bakenden gled ut når man bremset hardt fra 200 og svingte. Målt i physics/bremser.md. (anslag) */
+const ABS = { front: .135, rear: .06, band: .03 };
 /* KJØREHJELP: ett tall for alt som holder bilen igjen. 0 = ingen, 1 = full (slik det var fram til 31.12.2026, da kunne bilen nesten ikke skrense).
  * Styrer hvor mye spillet kontrastyrer for deg, hvor langt forhjulene kan dreies forbi beste grep, hvor mye gass og brems slippes i sving, og antispinn.
  * ABS er ikke med her. vil ha heller for lite enn for mye. Velges i Options (Driving help) */
@@ -2145,7 +2149,7 @@ function stepCar(c, inp, dt, surface) {
       Fx += gx; Fy += gy; Mz += px * gy - py * gx;
       // Hjulets rotasjon, med enkel ABS
       let bt = c.burn ? (front ? 0 : E.hand) : c.brk * tb * (front ? E.brakeF * (AID.abs ? 1 : 1.35) : E.brakeR * rearB * (AID.abs ? 1 : .85));
-      if (AID.abs && kap * Math.sign(lx || 1) < -0.15 && Math.abs(lx) > 3) bt *= 0.25;
+      if (AID.abs && !c.burn && Math.abs(lx) > 3) bt *= clamp(1 + ((front ? ABS.front : ABS.rear) * (1 + GRAVEL.x * lo) + kap * Math.sign(lx)) / ABS.band, 0, 1);
       if (X && !c.burn) bt *= X.brake[front ? 0 : 1]; if (!front && inp.hand) bt += E.hand;
       const disc = bt; bt += E.roll * drag[i] * Fz * E.R * (X ? X.roll[i] : 1);
       c.w[i] += (drive[i] - fx * E.R) / E.Iw * h;
@@ -16704,7 +16708,7 @@ const engineCard = (id, t, app, sub, d) => ({ t, app, sub, d, bc: 'ok', get badg
 const engines = () => { const T = TURBO.T[0]; return [engineCard('', 'NA', 'engB16', 'No turbo', 'The normal engine, without a turbo.'), engineCard(T.id, 'Turbo', 'engB16T', TURBO.peak(T) + ' hp', 'The same engine with a turbo. Much faster, and harder to drive.')]; };
 const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.on ? 'Night ' : 'Day ') + clockText(); }, bc: 'ok', d: 'Change between day and night.', act: toggleNight };
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Change tyres, size, rims, brakes and differential. Everything is free here.'), common = () => [open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls'), nightCard];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 15:17', tabs: [['Nürburgring', [raceCard, ringCard, ...engines(), tuningCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 15:50', tabs: [['Nürburgring', [raceCard, ringCard, ...engines(), tuningCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, tuningCard, ...engines(), toStart, ...common()]]] });
 /* Turbo har sine egne kort, så den er tatt ut av Tuning. Options og Controls viser bare det som gjelder banen */
 { const t = MENUS.ringTuning, o = MENUS.options, c = MENUS.controls; MENUS.ringTuning = () => { const d = t(); d.tabs = d.tabs.filter(q => q[0] !== 'Turbo'); return d; };
