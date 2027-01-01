@@ -17469,7 +17469,7 @@ CLOCK.rate = 0; setClock(15);
 /* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, det andre i Options */
 RINGTUNING.RIMPICK = false; PHYTEST.start();
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes and tyres. Everything is free here.'), physicsCard = open('Physics test', 'pt_34', 'physicsTest', 'Turn the driving physics on and off. Everything is on from the start, and that is harder.'), common = () => [tuningCard, physicsCard, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 19:28', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 19:40', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
@@ -17501,7 +17501,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798828119162', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798828814447', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
@@ -17556,6 +17556,7 @@ const TOG = {
     if (d[0] === 'x' && !this.host) return this.drop(d[1]);
     if (d[0] === 'e' && d.length === 12 && num(d.slice(2))) { const id = this.host ? this.links.get(c) : String(d[1]).slice(0, 10), q = this.cars.get(id); d[1] = id; if (q) this.more(q, d.slice(2)); if (this.host) this.say(d, c); return; }
     if (d[0] === 'b' && d.length === 5 && num([d[2], d[4]])) { const id = this.host ? this.links.get(c) : String(d[1]).slice(0, 10), q = this.cars.get(id); d[1] = id; d[3] = String(d[3]).slice(0, 12); if (q) this.blown(q, d[2] | 0, d[3], d[4]); if (this.host) this.say(d, c); return; }
+    if (d[0] === 'w' && d.length === 6 && num(d.slice(2))) { const id = this.host ? this.links.get(c) : String(d[1]).slice(0, 10), q = this.cars.get(id); d[1] = id; if (q) { q.ws = d.slice(2).map(v => clamp(v, -400, 400)); q.wt = performance.now(); } if (this.host) this.say(d, c); return; }
     if (d[0] === 'h' && d.length === 6 && num(d.slice(3))) { if (this.host) d[1] = this.links.get(c); if (d[2] === this.me) this.struck(d); else if (this.host) this.say(d, c); return; }
     if (d[0] !== 's' || d.length !== 12 || !num(d.slice(2))) return; const id = this.host ? this.links.get(c) : String(d[1]).slice(0, 10); if (id === this.me || this.cars.size >= this.MAX && !this.cars.has(id)) return; d[1] = id; this.got(id, d.slice(2)); if (this.host) this.say(d, c);
   },
@@ -17609,7 +17610,10 @@ const TOG = {
   /* ---------- Røyk, dekkspor og lyd ----------
    * Sendes ved siden av stedet: turtall, gass, og hvor mye hvert dekk ryker (0 til 9), lager spor og om det går på jord */
   more(c, [rpm, thr, sm, sk, soft, li, ...ty]) { const dig = n => [1e3, 100, 10, 1].map(k => Math.floor(clamp(n, 0, 9999) / k) % 10 / 9); Object.assign(c, { rpm: clamp(rpm, 0, 11000), thr: clamp(thr, 0, 1), smoke: dig(sm), skid: dig(sk), soft: soft & 15, li: li & 127, tyre: ty.map(v => clamp(v, 0, 60)) }); },
+  /* Hjulene: farten på hvert av dem (rad/s), så man ser rulling, hjulspinn og låste hjul */
+  turn4(c, dt) { const ok = c.ws && performance.now() - c.wt < 700, a = c.rot || (c.rot = [0, 0, 0, 0]), s = c.sw || (c.sw = [0, 0, 0, 0]), b = c.smear || (c.smear = [0, 0, 0, 0]); for (let i = 0; i < 4; i++) { s[i] += ((ok ? c.ws[i] : c.v / WHEELR) - s[i]) * Math.min(1, dt * 25); a[i] = (a[i] + s[i] * dt) % 6.28319; b[i] = (b[i] + Math.sign(s[i]) * 7 * Math.log1p(Math.abs(s[i]) / 12) * dt) % 6.28319; } },
   extra() {
+    this.say(['w', this.me, ...[0, 1, 2, 3].map(i => playing ? Math.round(car.w[i] * 10) / 10 : 0)]);
     const R = (v, n = 100) => Math.round(v * n) / n, pack = f => [0, 1, 2, 3].reduce((n, i) => n * 10 + Math.round(clamp(f(i), 0, 1) * 9), 0), on = eng.on && playing, q = playing ? tyreLevels(car) : [0, 0, 0, 0], v = Math.hypot(car.vx, car.vy);
     this.say(['e', this.me, on ? Math.round(carRpm(car)) : 0, on ? R(car.shT <= 0 ? car.thr : 0) : 0, playing ? pack(i => HARD(car.surf[i]) ? car.smoke[i] : clamp((v - 3) / 30, 0, .7)) : 0, playing ? pack(i => HARD(car.surf[i]) ? clamp((car.slip[i] - 1.1) * .4, 0, .6) * Math.min(1, car.Fz[i] / 1500) : .28) : 0, [0, 1, 2, 3].reduce((n, i) => n | (HARD(car.surf[i]) ? 0 : 1 << i), 0), this.lamps(), ...q.slice(0, 4).map(k => R(k || 0))]);
   },
@@ -17631,7 +17635,10 @@ const TOG = {
   glows() { // det røde skjæret fra baklysene
     if (!onRing()) return; for (const c of this.cars.values()) { if (!c.own || Math.hypot(c.w.x - car.x, c.w.z - car.z) > 120 || (c.li & 48) === 48 || !(c.f & 1 || c.li & 3)) continue; let i = 0; while (i < 11 && NIGHT.p[i * 4 + 3] > 0) i++; NIGHT.p.set([...M4.pt(c.own, [-2.45, 1.05, 0]), c.f & 1 ? 5 : 3.6], i * 4); NIGHT.c.set(c.f & 1 ? [1.7, .08, .04] : [.7, .04, .03], i * 3); }
   },
-  SMOKE: .55, // 1 = like mye røyk som fra din egen bil
+  SMOKE: .25, // 1 = like mye røyk som fra din egen bil
+  /* Røyk og damp når en motor ryker, mot det spillet lager ellers: så mange skyer, hvor tette, hvor lenge de henger, og sekundene dampen varer. Flammer, deler og væske er som før */
+  BLAST: { n: .5, a: .5, life: .5, steam: 9 },
+  thin(B, f) { const F = FX, add = F.add, q = this.BLAST; F.add = function (x, y, z, vx, vy, vz, size, grow, life, a, col) { if (!q || !grow || grow > 2.5) return add.apply(this, arguments); const old = B ? B.age : 0; if (Math.random() > q.n || old > q.steam) return; return add.call(this, x, y, z, vx, vy, vz, size, grow * .75, life * q.life, a * q.a * (1 - old / q.steam), col); }; try { return f(); } finally { F.add = add; } },
   dust(c, w, dt) {
     const C = Math.cos(w.yaw), S = Math.sin(w.yaw), R = () => Math.random() - .5, now = [0, 1, 2, 3].map(i => { const [a, b] = wheelPos(i); return [w.x + C * a - S * b, w.z + S * a + C * b]; });
     for (let i = 0; i < 4; i++) { const q = c.smoke[i], soft = c.soft >> i & 1; c.acc[i] += q > .05 ? q * (soft ? 16 : 34) * this.SMOKE * dt : 0; while (c.acc[i] >= 1) { c.acc[i]--; FX.add(now[i][0] + R() * .2, .10 + Math.random() * .1, now[i][1] + R() * .2, w.vx * .3 + R() * .7, .55 * (.6 + Math.random() * .8), w.vz * .3 + R() * .7, .34 * (.8 + Math.random() * .5), soft ? .6 : .95, (soft ? .9 : 1.5 + q * 1.7) * (.75 + Math.random() * .5), (soft ? .25 : .10 + .30 * q) * .85, soft ? [.33, .29, .17] : [.80, .82, .85]); } }
@@ -17700,17 +17707,19 @@ const TOG = {
     const H = TRUNK.list.car, hb = invert(H.base()), add = ([b, g], f) => { o.body.push([mk(paint(b.mesh.src)), f(b.m)]); if (g) o.glass.push([g.mesh, f(g.m)]); }; o.body.push([mk(paint(M.body.src)), id]); for (const k in PCAR.PAN) { add(PCAR.figs(id, k), m => m); if (k === 'bonnet') o.hood = o.body.length - 1; } o.wreck = () => o.wk || (o.wk = mk(paint(M.wreck.src))); o.tn = {}; o.torn = b => { const k = BLOW.look(b.seed) + b.id; return o.tn[k] || (o.tn[k] = mk(paint(BLOW.hood(b.seed, b.id).src))); }; add(TRUNK.figs(H), m => M4.mul(hb, m)); o.body.push([M.dashb, id]);
     const g = RACE.glow(M.body.src, 1); for (let i = 0; i < g.length; i += 12) { g[i + 6] = T[0]; g[i + 7] = T[1]; g[i + 8] = T[2]; } o.holo = mk(g);
     o.flare = [[1, .95, .78, 1], [1, .08, .04, -1]].map(([r, g, b, e]) => { const v = [], p = (a, q) => v.push(0, Math.sin(a) * q, Math.cos(a) * q, e, 0, 0, r, g, b, MAT.holo, q ? 0 : .8, 1); for (let i = 0; i < 20; i++) { p(0, 0); p(i * .31416, 1); p(i * .31416 + .31416, 1); } return mk(v); });
+    /* Eikene går for fort til at skjermen kan vise dem: da ser hjulet ut til å stå. I fart legges det derfor et utsmurt hjul utenpå, med lyse og mørke felt som går rundt */
+    o.smear = [1, 2, 3, 4].map(l => { const v = [], N = 42, p = (a, q, c, k) => v.push(Math.cos(a) * q, Math.sin(a) * q, .103, 0, 0, 1, c, c, c * 1.03, MAT.skid, k, 0); for (let i = 0; i < N; i++) { const a = i / N * 6.28319, b = a + 6.28319 / N, c = [.10, .34, .62, .40, .16, .30][i % 21 < 18 ? i % 21 / 3 | 0 : 0], k = l * .2, r = .05, R = .188; p(a, r, c, k); p(a, R, c, k); p(b, R, c, k); p(a, r, c, k); p(b, R, c, k); p(b, r, c, k); } return mk(v); });
     o.lamp = {}; for (const k of ['carLit', 'carHigh', 'carPos', 'carHaz', 'brakes', 'reverse']) { const s = M[k].src, B = [[], [], [], [], []]; for (let i = 0; i < s.length; i += 36) { const z = s[i + 2], q = B[s[i] < 0 && Math.abs(z) < .15 ? 4 : (s[i] > 0 ? 0 : 2) + (z < 0 ? 0 : 1)]; for (let j = 0; j < 36; j++) q.push(s[i + j]); } o.lamp[k] = B.map(v => v.length ? mk(v) : null); } return o;
   },
   draw(items, eye, glass) {
     if (!onRing()) return; const a = performance.now(), dt = Math.min(.1, (a - (this.dr || a)) / 1000); this.dr = a;
     for (const [id, c] of this.cars) {
-      if (a - c.seen > 9000) { this.drop(id); continue; } const w = c.w = this.where(c); c.spin = (c.spin + c.v / WHEELR * dt) % 6.28319;
+      if (a - c.seen > 9000) { this.drop(id); continue; } const w = c.w = this.where(c); this.turn4(c, dt);
       const h = RING.hint, pl = RING.pl; if (c.hint >= 0) RING.hint = c.hint; const P = RING.pose(w.x, w.z, w.yaw), q = RING.pl.q; c.hint = RING.hint; c.s = q.i + q.f; RING.hint = h; RING.pl = pl; c.y = P[13] + P[1] * w.x + P[9] * w.z; if (Math.hypot(w.x - eye[0], w.z - eye[2]) > 1400) continue;
       const L = this.look(c.n % 3), B = M4.chain(P, M4.move(w.x, 0, w.z), M4.yaw(w.yaw)), own = c.own = M4.mul(B, M4.move(-.288, 0, 0)), C = Math.cos(car.yaw), S = Math.sin(car.yaw), dx = w.x - car.x, dz = w.z - car.z, k = c.in ? 1.1 : 1, put = (l, mesh, m) => l.push({ mesh, m, far: 1 });
       c.in = c.ghost && !VIEW.third && Math.abs(dx * C + dz * S) < 4.3 * k && Math.abs(dz * C - dx * S) < 1.65 * k; if (c.in) { put(glass, L.holo, own); continue; }
       L.body.forEach(([m, r], i) => { if (c.blow && i === L.hood) put(items, L.torn(c.blow), own); else put(items, c.blow && !i ? L.wreck() : m, M4.mul(own, r)); }); for (const [m, r] of L.glass) put(glass, m, M4.mul(own, r)); put.items = items; put.glass = glass; this.lit(c, put, own, L);
-      for (let i = 0; i < 4; i++) { const [x, z] = wheelPos(i), W = M4.chain(B, M4.move(x, WHEELR, z), M4.yaw(i < 2 ? c.steer : 0)); put(items, M.wheel, M4.chain(W, M4.rz(-c.spin), RIMS.side(z))); BRAKES.draw((m, t) => put(items, m, t), W, i < 2, z, c.spin); }
+      for (let i = 0; i < 4; i++) { const [x, z] = wheelPos(i), W = M4.chain(B, M4.move(x, WHEELR, z), M4.yaw(i < 2 ? c.steer : 0)); put(items, M.wheel, M4.chain(W, M4.rz(-c.rot[i]), RIMS.side(z))); BRAKES.draw((m, t) => put(items, m, t), W, i < 2, z, c.rot[i]); const f = Math.round(smooth(18, 60, Math.abs(c.sw[i])) * 4); if (f) put(glass, L.smear[f - 1], M4.chain(W, M4.rz(-c.smear[i]), RIMS.side(z))); }
     }
   },
   hud(g, W, H, q) {
@@ -17733,8 +17742,9 @@ for (const n of ['start', 'pause']) { const m = MENUS[n]; MENUS[n] = () => { con
   RACE.draw = function (...a) { d.apply(this, a); TOG.draw(...a); TOG.listen(); }; RACE.hud = function (...a) { h.apply(this, a); TOG.hud(...a); }; Gfx.frame = function (o) { if (!W.view) TOG.vp = o.vp; return f.apply(this, arguments); };
   { const H = headlights, N = nightLights; headlights = function () { return TOG.beams(H()); }; nightLights = function (e) { N(e); TOG.glows(); }; }
   MINI.draw = function (G, x, y, q, v) { m.apply(this, arguments); TOG.map(G, x, y, q, v, this.zoom); }; update = function (dt) { u(dt); TOG.tick(dt); TOG.at = performance.now(); TOG.tell(); }; }
-{ const B = BLOW, bang = B.bang, run = B.run, fix = B.fix, splat = B.splat, spot = B.spot, fx = FX.update, pre = CHAS.pre, paint = CHAS.paint, wet = Object.getOwnPropertyDescriptor(CHAS, 'drops').get;
+{ const B = BLOW, bang = B.bang, blast = B.blast, run0 = B.run, run = function (b, dt) { return TOG.thin(b, () => run0.call(this, b, dt)); }, fix = B.fix, splat = B.splat, spot = B.spot, fx = FX.update, pre = CHAS.pre, paint = CHAS.paint, wet = Object.getOwnPropertyDescriptor(CHAS, 'drops').get;
   B.bang = function () { bang.apply(this, arguments); TOG.cry(true); };
+  B.blast = function (...a) { return TOG.thin(null, () => blast.apply(this, a)); };
   B.run = function (b, dt) { if (!(b.hint >= 0)) return run.call(this, b, dt); TOG.near(b.hint, () => run.call(this, b, dt)); b.hint = TOG.hint2; };
   B.splat = function (o) { const n = this.now; this.now = o.B || n; splat.call(this, o); this.now = n; };
   B.spot = function (x, z, r, oil, a, s) { const q = spot.apply(this, arguments); q.X = x; q.Z = z; q.R = r; q.oil = oil; return q; };
