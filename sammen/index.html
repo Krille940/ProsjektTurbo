@@ -2209,7 +2209,7 @@ const AID = { burn: true, steer: 1, abs: true, tc: true };
  * LIFT = hvor lite bilen må bremses av motoren før bakenden er lett (før 4, lavere kommer tidligere). REAR = hvor mye grep bak som da blir borte (før .2). Gir man gass igjen, kommer vekten og grepet bak tilbake. FAR = hvor langt forhjulene kan dreies i høy fart med kontroller, KEY med tastatur (før .65).
  * ROLL = grep bak som blir borte mens karosseriet velter over fra side til side.
  * UP, UP2, DOWN = hvor fort foten går ned og opp på tastatur (per sekund), sakte i den øverste delen, så korte slipp gir halv gass. TRIG = finere start på avtrekkeren. (anslag) */
-const FEEL = { LIFT: 2.5, REAR: .22, FAR: .95, KEY: .8, ROLL: .2, TUG: .45, NA: .15, GEAR: [0, .1, .1, .1, 1, 1.25], LEN: 85, BUMP: .5, TOP: .75, SHOW: .35, UP: 9, UP2: 2.2, DOWN: 5, TRIG: 1.35 };
+const FEEL = { LIFT: 2.5, REAR: .22, FAR: .95, KEY: .8, ROLL: .2, TUG: .45, NA: .15, NEAR: [.1, .5], GONE: [1.4, 2.8], GEAR: [0, 0, 1, .8, 1, 1.35], LEN: 85, BUMP: .08, GO2: 1600, TOP: .75, SHOW: .35, UP: 9, UP2: 2.2, DOWN: 5, TRIG: 1.35 };
 /* ABS på hvert hjul. front og rear = hvor mye hjulet får gli før bremsen begynner å slippe, band = hvor fort den slipper helt.
  * Bakhjulene holdes godt under beste grep (SX), så de har grep igjen sidelengs, slik bremsefordelingen gjør på en ekte bil. Før slapp ABS først ved .15, og aldri mer enn til en fjerdedel av kraften:
  * da låste det lette bakhjulet seg likevel, og bakenden gled ut når man bremset hardt fra 200 og svingte. Målt i physics/bremser.md. (anslag) */
@@ -2219,6 +2219,10 @@ const ABS = { front: .135, rear: .06, band: .03, turn: .1, fast: .135, loose: .0
 /* MER BREMS (01.01.2027: 50 % mer bremsekraft). Dekkene bestemte bremselengden, så mer kraft alene merkes bare på halv brems. grip = hvor mye hardere dekkene tar når man bremser rett fram på fast dekke. rate = hvor fort bremsen biter (før 12).
  * Det ekstra taket slippes når man svinger, så bilen svinger på bremsen og bakenden oppfører seg som før. (anslag) */
 const BITE = { grip: .25, rate: 18 };
+/* BREMS I SVING I HØY FART (01.01.2027: bakenden slapp med en gang man bremset med fullt utslag i 200). Før var alt grepet bak borte ved 2,5 m/s², så gasslipp, et lite trykk og full brems ga samme skrens.
+ * Nå følger tapet hvor hardt bilen bremser (full, m/s²), og det kommer over litt tid (rise, s), så man rekker å rette opp. back = hvor fort grepet kommer igjen. rear = tapet på full brems i høy fart.
+ * rate = hvor fort bremsen biter når man svinger, off = hvor fort den slipper. V = farten der dette fases inn (m/s), under den er alt som før. Målt i physics/bremser.md. (anslag) */
+const TRAIL = { full: 9, rise: .6, back: .12, rear: .36, rate: 3, off: 18, V: [40, 54] };
 /* KJØREHJELP: ett tall for alt som holder bilen igjen. 0 = ingen, 1 = full (slik det var fram til 31.12.2026, da kunne bilen nesten ikke skrense).
  * Styrer hvor mye spillet kontrastyrer for deg, hvor langt forhjulene kan dreies forbi beste grep, hvor mye gass og brems slippes i sving, og antispinn.
  * ABS er ikke med her. vil ha heller for lite enn for mye. Velges i Options (Driving help). Av fra start, likt på PC-en og på lenken (01.01.2027, før Low). Antispinn er minst som på Low, også når hjelpen er av */
@@ -2282,7 +2286,7 @@ function triggerNm(te, p, full, grip, rpm, open, side) {
 function newCar(x, z, yaw) {
   return { x, z, yaw, vx: 0, vy: 0, r: 0, we: EK9.idle * Math.PI / 30, w: [0, 0, 0, 0], gear: 0, steer: 0, thr: 0, brk: 0, shT: 0, cut: false,
     ax: 0, ay: 0, sax: 0, say: 0, Fz: [0, 0, 0, 0], slip: [0, 0, 0, 0], kap: [0, 0, 0, 0], surf: ['asphalt', 'asphalt', 'asphalt', 'asphalt'], spin: [0, 0, 0, 0], crunch: false,
-    sIn: 0, pd: 0, tug: 0, way: 0, ro: 0, vro: 0, po: 0, vpo: 0, axf: 0, ayf: 0, temp: [20, 20, 20, 20], slide: [0, 0, 0, 0], smoke: [0, 0, 0, 0], loose: [0, 0, 0, 0], burn: false };
+    sIn: 0, pd: 0, tug: 0, tside: 0, jt: 0, jk: 0, jb: 0, ja: 0, js: 1, lt: 0, near: 0, tv: 0, way: 0, ro: 0, vro: 0, po: 0, vpo: 0, axf: 0, ayf: 0, temp: [20, 20, 20, 20], slide: [0, 0, 0, 0], smoke: [0, 0, 0, 0], loose: [0, 0, 0, 0], burn: false };
 }
 const carRpm = c => c.we * 30 / Math.PI;
 const wheelPos = i => [i < 2 ? EK9.a : -EK9.b, i % 2 ? EK9.track / 2 : -EK9.track / 2];
@@ -2297,19 +2301,29 @@ function shift(c, dir, clutch) {
   return true;
 }
 
-/* TURBOEN DRAR I RATTET (torque steer), bygd på nytt 01.01.2027 etter hvordan det er på en ekte forhjulstrekker med mye kraft:
- * Hvert forhjul drar i rattet hele tiden. Er kreftene like, merkes det ikke. Ulike drivaksler gjør at bilen oftest drar mot samme side, og sperra og ujevn vei flytter kraften fra hjul til hjul.
- * Derfor holder draget samme retning et stykke (LEN meter, litt ulikt hver gang), og så napper det over i et nytt. Det vokser med turbotrykket, er borte når man slipper gassen eller girer, og kommer tilbake med et napp.
- * Før gikk draget i bølger fra side til side. Da jevnet det seg ut av seg selv, så man merket nesten ingenting og trengte ikke å styre imot.
- * TUG = hvor sterkt (andel av grepet foran), NA = det samme uten turbo (andel av TUG), GEAR = 1. til 5. gir (: nesten ikke i de tre første, merkes godt i 4. og 5.), BUMP = hvor mye humper napper, TOP = taket, SHOW = hvor mye rattet i bilen dreier seg når det napper. (anslag) */
+/* TURBOEN DRAR I RATTET (torque steer), etter forklaring 01.01.2027: på full gass drar den lite til turboen lader. Draget vokser når trykket bygger seg opp og forhjulene er på vei til å miste grepet. Spinner de, er det borte.
+ * u = hvor nær grensen forhjulene er (1 = der grepet er størst). Derfor kommer forskjellen mellom girene nesten av seg selv: i 2. og 3. gir slipper dekkene etter et øyeblikk, i 4. ligger de lenge på grensen.
+ * Draget holder samme side så lenge man ligger på gassen, og styrken går litt opp og ned for hver LEN meter. Neste gang kan det gå andre veien, men oftest er det samme side, som på en bil med ulike drivaksler.
+ * TUG = hvor sterkt (andel av grepet foran), NA = det samme uten turbo (andel av TUG), NEAR = hvor nær grensen det begynner og er fullt, GONE = hvor mye hjulene spinner når det begynner å slippe og er helt borte, GEAR = 1. til 5. gir (ikke i 1., ), BUMP = hvor mye humper napper, TOP = taket, SHOW = hvor mye rattet i bilen dreier seg. (anslag) */
+/* RYKK I 2. OG 3. GIR (01.01.2027, valgt etter bildet torque-steer-naa-og-forslag.png. Ikke i 4. og 5., der er draget jevnt som før). Forhjulene bytter på å gripe og glippe når de er på grensen, så rattet rykker fra side til side mens det drar mest én vei.
+ * T = sekunder per rykk i hvert gir, pull = det jevne draget, size = rykkene (andel av grepet foran), kick = hvor mye rattet rykker tilbake når gassen slippes, back = hvor lenge det varer (s). Rykkene er langsomme med vilje, ikke risting. (anslag) */
+const JERK = { T: [0, 0, .66, .5, 0, 0], pull: .16, size: .45, near: [.3, .6], gone: [1.4, 3], kick: .2, back: .38 };
 function torqueSteer(c, inp, dt) {
   const F = FEEL, E = EK9; c.way += Math.abs(c.vx) * dt; let to = 0;
-  if (PHY[33] && c.gear > 0 && !inp.clutch && c.shT <= 0 && c.vx > 4) {
-    const n = Math.floor(c.way / F.LEN), q = k => { const a = Math.sin(k * 127.1 + 31.7) * 43758.5453; return a - Math.floor(a); }, u = c.way / F.LEN - n, side = q(n) < .66 ? 1 : -1, j = inp.hill && inp.hill.bump || inp.bump || EVEN;
-    const push = smooth(.45, .95, c.thr) * (E.turbo ? F.NA + (1 - F.NA) * (c.boost || 0) : F.NA) * (.7 + .3 * smooth(.1, .6, Math.max(c.kap[0], c.kap[1]) / SX)) * (F.GEAR[c.gear] || 0) * (1 - .7 * HELP.level);
-    to = clamp(push * (F.TUG * side * (.6 + .4 * q(n + .5)) * (1 + .6 * Math.exp(-u * 7)) + F.TUG * F.BUMP * clamp((j[0] - j[1]) / 1500, -1, 1)), -F.TOP, F.TOP);
-  }
-  c.tug += (to - c.tug) * Math.min(1, dt * 9);
+  if (PHY[33] && c.gear > 1 && !inp.clutch && c.shT <= 0 && c.vx > 4) {
+    const n = Math.floor(c.way / F.LEN), q = k => { const a = Math.sin(k * 127.1 + 31.7) * 43758.5453; return a - Math.floor(a); }, w = q(n) + (q(n + 1) - q(n)) * smooth(0, 1, c.way / F.LEN - n), j = inp.hill && inp.hill.bump || inp.bump || EVEN;
+    const u = Math.max(c.kap[0], c.kap[1]) / SX, near = (c.near += (Math.min(u, 1) - c.near) * Math.min(1, dt * 12), smooth(F.NEAR[0], F.NEAR[1], c.near)) * (1 - smooth(F.GONE[0], F.GONE[1], u)), push = smooth(.45, .95, c.thr) * (E.turbo ? F.NA + (1 - F.NA) * (c.boost || 0) : F.NA) * near * (F.GEAR[c.gear] || 0) * (1 - .7 * HELP.level);
+    if (c.thr < .3) c.tside = 0; else if (!c.tside) c.tside = q(n + .5) < .75 ? 1 : -1;
+    if (JERK.T[c.gear]) {
+      const on = smooth(JERK.near[0], JERK.near[1], u) * (1 - smooth(JERK.gone[0], JERK.gone[1], u)), P = smooth(.45, .95, c.thr) * (E.turbo ? F.NA + (1 - F.NA) * (c.boost || 0) : F.NA) * (1 - .7 * HELP.level), sd = c.tside || 1;
+      c.jt = on > .02 && c.thr > .45 ? c.jt + dt / JERK.T[c.gear] : 0;
+      if (c.thr > .8) c.jk = Math.max(c.jk, 0) + (P - Math.max(c.jk, 0)) * Math.min(1, dt * 6); else if (c.thr < .4 && c.jk > .2) { c.jb = JERK.back; c.ja = c.jk; c.js = sd; c.jk = 0; }
+      to = P * sd * (JERK.pull * smooth(.15, .65, u) * (1 - smooth(JERK.gone[0], JERK.gone[1], u)) + JERK.size * on * Math.sin(c.jt * 2 * Math.PI)) + P * on * F.TUG * F.BUMP * clamp((j[0] - j[1]) / 1500, -1, 1);
+      if (c.jb > 0) { to -= c.js * JERK.kick * c.ja * Math.sin((1 - c.jb / JERK.back) * Math.PI); c.jb -= dt; }
+      to = clamp(to, -F.TOP, F.TOP);
+    } else to = clamp(push * F.TUG * ((c.tside || 1) * (.65 + .35 * w) + F.BUMP * clamp((j[0] - j[1]) / 1500, -1, 1)), -F.TOP, F.TOP);
+  } else { c.near = c.jt = c.jk = c.jb = 0; if (c.thr < .3) c.tside = 0; }
+  c.tv += ((to - c.tug) * 8 - c.tv) * Math.min(1, dt * 32); c.tug += c.tv * dt; // mykt inn og ut, så rattet ikke rister (01.01.2027)
 }
 const steerShown = c => c.steer * 5 + c.tug * FEEL.SHOW; // rattet i bilen, med nappet fra turboen
 
@@ -2325,7 +2339,9 @@ function stepCar(c, inp, dt, surface) {
   else c.thr = clamp(c.thr + clamp(inp.thr - c.thr, -FEEL.DOWN * dt, (c.thr < .45 ? FEEL.UP : FEEL.UP2) * dt), 0, 1);
   c.pd = inp.analog ? c.pd + (inp.thr - c.pd) * Math.min(1, dt * 14) : 0; const trig = c.pd > TRIGGER.FROM && c.pd < TRIGGER.TO, curve = smooth(.25, .6, Math.abs(c.ay) / G); // avtrekkeren, se TRIGGER
   torqueSteer(c, inp, dt);
-  c.brk += (inp.brk * kb - c.brk) * Math.min(1, dt * BITE.rate);
+  const fastL = smooth(TRAIL.V[0], TRAIL.V[1], Math.abs(c.vx)), ltTo = clamp(-c.sax / (FEEL.LIFT + (TRAIL.full - FEEL.LIFT) * fastL), 0, 1), lossR = FEEL.REAR + (TRAIL.rear - FEEL.REAR) * fastL;
+  c.lt += (ltTo - c.lt) * Math.min(1, dt / (ltTo > c.lt ? .02 + TRAIL.rise * fastL : .02 + TRAIL.back * fastL));
+  c.brk += (inp.brk * kb - c.brk) * Math.min(1, dt * (BITE.rate + ((inp.brk * kb < c.brk ? TRAIL.off : TRAIL.rate) - BITE.rate) * smooth(.1, .5, Math.abs(c.sIn)) * fastL));
   if (E.turbo) { const to = trig ? smooth(.1, .6, c.thr) : c.thr > .2 ? 1 : 0; c.boost = (c.boost || 0) + (to - (c.boost || 0)) * Math.min(1, dt / E.turbo.lag / (to > (c.boost || 0) ? 1 : 1.7)); } const grab = E.turbo ? Math.max(1, E.turbo.grab) : E.power;
   const hill = inp.hill || FLAT, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), jolt = hill.bump || inp.bump || EVEN, mu0 = [], drag = []; let tb = E.tyre ? 0 : 1; // tb: bremsene tar så hardt som dekkene tåler (tyres.js)
   for (let i = 0; i < 4; i++) {
@@ -2360,9 +2376,9 @@ function stepCar(c, inp, dt, surface) {
     const wc = (c.w[0] + c.w[1]) / 2, sync = Math.abs(c.we - wc * ratio) < 12, side = wc * ratio * 30 / Math.PI;
     // Clutchen slurer bare når bilen starter fra (nesten) stillestående. Har den først grepet, følger motoren hjulene, også ved full gass på lavt turtall
     if (ratio) { const low = Math.abs(c.gear) === 1 ? 1000 : 500; if (side < low) c.go = true; else if (sync || side > 4000) c.go = false; }
-    // Automatisk clutch ved start: slurer til bilen har fått fart, og lar motoren gå høyere jo mer gass
+    // Automatisk clutch ved start: slurer til bilen har fått fart, og lar motoren gå høyere jo mer gass. I 2. gir og oppover slippes den tidligere (GO2), så bilen ruller i gang og turboen lader under fart, ikke på stedet (01.01.2027)
     /* Burnout: clutchen slippes brått på høyt turtall, og holder så lenge hjulene spinner */
-    const cap = (X ? X.clutch * (1 + (X.slick || 0) * Math.abs(c.we - wc * ratio)) : 1) * (open ? 0 : c.burn ? (c.dump = c.dump || rpm > 6300) ? 520 * grab : 0 : 300 * grab * clamp((rpm - 700 - (c.go && !sync ? c.thr * 3300 : 0)) / (c.go ? 1100 : 500), 0, 1));
+    const cap = (X ? X.clutch * (1 + (X.slick || 0) * Math.abs(c.we - wc * ratio)) : 1) * (open ? 0 : c.burn ? (c.dump = c.dump || rpm > 6300) ? 520 * grab : 0 : 300 * grab * clamp((rpm - 700 - (c.go && !sync ? c.thr * (c.gear > 1 ? FEEL.GO2 : 3300) : 0)) / (c.go ? 1100 : 500), 0, 1));
     if (c.match && c.shT > 0 && ratio && !inp.clutch) c.we += (Math.min(wc * ratio, E.limit * Math.PI / 30) - c.we) * Math.min(1, h * 30);
     const tc = clamp((c.we - wc * ratio) * (E.turbo ? Math.min(16 * grab, .9 / (h * (ratio * ratio / 2 + 1 / E.Je))) : 16), -cap, cap);
     if (X) X.slipJ += Math.abs(tc * (c.we - wc * ratio)) * h; // varmen som blir i clutchen (J)
@@ -2382,7 +2398,7 @@ function stepCar(c, inp, dt, surface) {
       const lx = front ? ux * cd + uy * sd : ux, ly = front ? -ux * sd + uy * cd : uy;
       const den = Math.max(Math.abs(lx), 4), kap = (c.w[i] * E.R - lx) / den, tan = ly / den;
       const lo = c.loose[i], sx = kap / (SX * (1 + GRAVEL.x * lo)), sy = tan / ((front ? SY : E.syR) * (1 + GRAVEL.y * lo)), s = Math.hypot(sx, sy);
-      const mu = mu0[i] * hot[i] * (front ? 1 : E.gripR - GRAVEL.rear * lo - (PHY[34] ? FEEL.REAR : E.liftR) * clamp(-c.sax / (PHY[34] ? FEEL.LIFT : 4), 0, 1) - toss - easeR) * clamp(1.08 - 0.08 * Fz / 2800, 0.7, 1.1), F = s > 1e-6 ? mu * Fz * tyreCurve(s, front ? 1.45 + (GRAVEL.C - 1.45) * lo : E.slowR + (GRAVEL.Cr - E.slowR) * lo) / s : 0;
+      const mu = mu0[i] * hot[i] * (front ? 1 : E.gripR - GRAVEL.rear * lo - (PHY[34] ? lossR * c.lt : E.liftR * clamp(-c.sax / 4, 0, 1)) - toss - easeR) * clamp(1.08 - 0.08 * Fz / 2800, 0.7, 1.1), F = s > 1e-6 ? mu * Fz * tyreCurve(s, front ? 1.45 + (GRAVEL.C - 1.45) * lo : E.slowR + (GRAVEL.Cr - E.slowR) * lo) / s : 0;
       const fx = F * sx * (sx * lx < 0 && HARD(c.surf[i]) ? 1 + bite * (1 - lo) : 1), fy = -F * sy;
       c.slip[i] = s; c.kap[i] = kap; const gl = Math.hypot(c.w[i] * E.R - lx, ly); slid[i] += gl / n; work[i] += Math.hypot(fx, fy) * gl / n;
       const gx = front ? fx * cd - fy * sd : fx, gy = front ? fx * sd + fy * cd : fy;
@@ -2725,7 +2741,7 @@ void main(){
   else if(m==8){ refl=0.38; spec=1.0; gloss=60.0; }
   else if(m==9){ c=pow(texture(uTex,vU).rgb,vec3(2.2)); emit=0.45; }
   else if(m==21){ vec4 t=texture(uDash,vU); if(t.a<0.5) discard; c=pow(t.rgb,vec3(2.2)); emit=vU.y>0.5?0.15:uDg; }
-  else if(m==36){ vec4 t=texture(uRad,vU); c=pow(t.rgb,vec3(2.2)); if(vU.y>0.665&&vU.x<0.475){ c*=1.35; emit=1.0; } else { emit=clamp((1.0-t.a)*2.13,0.0,1.0)*mix(0.35,0.95,uNt); spec=0.35; gloss=70.0; refl=0.05; } } // bilradioen, headunit.js
+  else if(m==36){ vec4 t=texture(uRad,vU); c=pow(t.rgb,vec3(2.2)); if(vU.y>0.532&&vU.x<0.475){ c*=1.35; emit=1.0; } else { emit=clamp((1.0-t.a)*2.13,0.0,1.0)*mix(0.35,0.95,uNt); spec=0.35; gloss=70.0; refl=0.05; } } // bilradioen, headunit.js
   else if(m==22){ vec4 t=texture(uTex,vU); if(t.a<0.5) discard; c=pow(t.rgb,vec3(2.2)); spec=0.3; gloss=45.0; } // etiketter på mat, food.js
   else if(m==10){ refl=0.5; spec=1.4; gloss=260.0; alpha=0.42; }
   else if(m==11){ emit=1.0; }
@@ -2950,9 +2966,9 @@ const PART = {
 /* ================= BILRADIOEN I HONDAEN =================
  * Formen, tegningen og skjermen med delfinene. Kanalene og lyden er i radio.js, og det man trykker på er i cabin.js.
  * Alt er tegnet her i koden. Mål i tegningen: 1400 x 455, samme form som bildet radioen er laget etter.
- * Teksturen er 2048 x 1024: fronten øverst, skjermen nede til venstre, knottene nede til høyre. Gjennomsiktigheten i teksturen er hvor mye flaten lyser om natta */
+ * Teksturen er 2048 x 1280: fronten øverst, skjermen til venstre under den, knottene til høyre, og skjermen til PC-en i garasjen (garage-pc.js) nederst fra 1040. Gjennomsiktigheten i teksturen er hvor mye flaten lyser om natta */
 const HEADUNIT = (() => {
-  const TW = 2048, TH = 1024, S = TW / 1400, W = .232, K = W / 1400, CY = .0235, DOT = [160, 32], PX = 6, SW = 960, SH = 228, SY = 690; // DOT = prikker på skjermen, PX = størrelsen på hver prikk
+  const TW = 2048, TH = 1280, S = TW / 1400, W = .232, K = W / 1400, CY = .0235, DOT = [160, 32], PX = 6, SW = 960, SH = 228, SY = 690; // DOT = prikker på skjermen, PX = størrelsen på hver prikk
   const SCR = [318, 140, 962, 293], LK = [202, 228], RK = [1200, 228], R = 100, NAME = 'DELFIN', F = '"Bahnschrift","Arial Narrow","Roboto Condensed",sans-serif';
   const at = (x, [px, py]) => [x, CY + (227.5 - py) * K, (px - 700) * K], uv = ([px, py]) => [px * S / TW, py * S / TH];
   const round = (x0, y0, x1, y1, r, n = 6) => { const o = []; for (const [cx, cy, a] of [[x1 - r, y0 + r, -1.5708], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, 1.5708], [x0 + r, y0 + r, 3.14159]]) for (let i = 0; i <= n; i++) { const t = a + i / n * 1.5708; o.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]); } return o; };
@@ -3269,7 +3285,7 @@ function drawCabin(add, base) {
   add(M.steer, M4.chain(base, M4.move(.42, .90, -.37), M4.rz(-.42), M4.rx(steerShown(car) + (SHAKE.on ? SHAKE.w : 0))));
   add(M.key, M4.chain(base, M4.move(.495, .745, -.155), M4.rx(eng.crank > 0 ? 1.5 : eng.on || BLOW.on ? 1 : 0)));
   const rs = M4.mul(base, INTERIOR.STACK), [kv, kc] = HEADUNIT.SEAT; RADIO.turned += (RADIO.turn - RADIO.turned) * .25;
-  add(M.knob, M4.chain(rs, M4.move(...kv), M4.rx(-2.3 + RADIO.vol * 4.6))); add(M.knobCh, M4.chain(rs, M4.move(...kc), M4.rx(RADIO.turned * .52))); if (RADIO.on) { if (mode === 'car') HEADUNIT.paint(time, radioWords(), !MUSIC.state); add(M.radioOn, rs); }
+  add(M.knob, M4.chain(rs, M4.move(...kv), M4.rx(-2.3 + RADIO.vol * 4.6))); add(M.knobCh, M4.chain(rs, M4.move(...kc), M4.rx(RADIO.turned * .52))); const near = mode === 'car' || EAR && Math.hypot(EAR[0][0] - rs[12], EAR[0][2] - rs[14]) < 8; if (near) HEADUNIT.paint(time, RADIO.on || time - RADIO.show < 1.4 ? radioWords() : null, RADIO.on && !MUSIC.state); add(M.radioOn, rs); // delfinene svømmer også når radioen er av
 }
 /* Hvit hånd midt på skjermen når man kan bruke noe */
 function drawHand(g, x, y, s) {
@@ -6999,7 +7015,7 @@ void main(){ float r=dot(vQ,vQ); if(r>1.0) discard; if(vS<0.0){ float g=max(0.0,
  * Vibrasjonen kommer fra motor og girkasse. Derfor dirrer bare dashbordet, rattet og girspaken, 1-2 mm. Tak, stolper, dører, seter og kamera står stille (31.12.2026).
  * Bakgrunn: physics/vibrasjon.md. Størrelsene er (anslag). */
 const SHAKE = {
-  on: true, a: 0, ph: 0, y: 0, z: 0, p: 0, r: 0, w: 0, rock: 0, rv: 0, last: 0, q: 0, size: 1, still: null, // size: hvor mye det dirrer totalt. still: bilen uten risting, settes i draw
+  on: true, a: 0, ph: 0, y: 0, z: 0, p: 0, r: 0, w: 0, rock: 0, rv: 0, last: 0, q: 0, size: .35, still: null, // size: hvor mye det dirrer totalt (før 1, 01.01.2027: ristet alt for mye). still: bilen uten risting, settes i draw
   update(dt, c, running) {
     if (!(dt > 0)) return; const E = EK9, g = c.gear > 0 ? E.gears[c.gear - 1] * E.final : c.gear < 0 ? E.rev * E.final : 0, rpm = carRpm(c), open = !g || c.shT > 0 || !running || clutchKey();
     // Hvor mye motoren vil dra, delt på hva forhjulene kan ta imot. Over 1 spinner de
@@ -16963,12 +16979,12 @@ MENUS['Gold gear'] = () => ({ title: 'Gold job', tabs: [['Your equipment', [ESHO
  * 1.1.2027: radioen på benken er borte. I hjørnet rett til venstre innenfor døra fra huset står en verktøytralle med PC-skjerm i lokket, som på bildet.
  * Venstreklikk på skjermen: ansiktet går inn til den, og musa styrer SoundCloud-spilleren der (ekte rulling og klikk). Esc eller Back går ut igjen, og musikken fortsetter.
  * Spilleren er den SoundCloud lager for andre nettsider (w.soundcloud.com), så bare åpne spillelister virker, og den trenger nett. Den hentes først når PC-en brukes.
- * Lyden kommer fra rammen til SoundCloud og kan ikke gå gjennom filtrene i audio/garage-radio-sound.js. Styrken følger likevel det samme rommet: høyttalerne under taket, porten og veggene.
- * Listene ligger i ../soundcloud.js (window.LOCAL_SOUNDCLOUD), og det man limer inn selv, lagres i nettleseren. */
+ * Musikken kommer ut av de fire høyttalerne og suben i garasjen, med lyden fra audio/garage-radio-sound.js. Hvordan den kommer dit, står ved SoundCloud-spilleren under.
+ * Lenken til lista limes inn på skjermen og huskes. ../soundcloud.js (window.LOCAL_SOUNDCLOUD) har lenken til den private lista. */
 const GPC = {
-  SOUND: { subPaa: 1, sub: 166, deling: 90, kasse: 42, trykk: 25, subX: 109.87, subZ: 519.13, styrke: 100, bass: 2, bassHz: 140, mellom: -7.5, mellomHz: 480, diskant: 1, diskantHz: 5000, klar: 14000, klang: 35, hale: .6, rombass: 50, ut: 200, utbass: 180, vegg: 890, fall: 53 }, // valg fra lydsiden, brukes til styrken
+  SOUND: { subPaa: 1, sub: 166, deling: 90, kasse: 42, trykk: 25, subX: 109.87, subZ: 519.13, styrke: 100, bass: 2, bassHz: 140, mellom: -7.5, mellomHz: 480, diskant: 1, diskantHz: 5000, klar: 14000, klang: 35, hale: .6, rombass: 50, ut: 200, utbass: 180, vegg: 890, fall: 53 }, // valg fra lydsiden,
   X: 110.08, Z: 511.08, YAW: -Math.PI / 4, MY: 1.325, MZ: -.150, SW: .536, SH: .3015, // midten av tralla, retningen, og skjermen: høyde, dybde og størrelse
-  KEY: 'prosjektturbo-pc', HOST: 'https://w.soundcloud.com', on: false, vol: .6, show: -9, want: false, ready: false, now: null, next3: [], n: 0, i: 0, pos: 0, lists: [], own: [], cur: null, k: 0, sent: -1, msg: '', dirty: true,
+  KEY: 'prosjektturbo-pc', HOST: 'https://w.soundcloud.com', on: false, vol: .6, show: -9, want: false, ready: false, now: null, next3: [], all: [], i: 0, pos: 0, first: -1, own: '', cur: null, k: 0, sent: -1, dirty: true,
   get view() { return UI.open && !!UI.top.d.pc; },
   get SX() { return this.SOUND.subX; }, get SZ() { return this.SOUND.subZ; },
   M() { return this.m0 || (this.m0 = M4.chain(M4.move(this.X, 0, this.Z), M4.yaw(this.YAW))); },
@@ -17015,7 +17031,7 @@ const GPC = {
   },
   disc2(g, x, y, z, r, h, c) { g.cyl(x, y, z, r, r, h, 16, c, 0); },
   tube(g, a, b, r, c) { const d = V.sub(b, a), l = Math.hypot(...d); if (l < 1e-5) return; const n = V.mul(d, 1 / l), u = V.norm(V.cross(n, Math.abs(n[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), w = V.cross(n, u), q = (p, i) => { const t = i / 7 * 6.28319; return V.add(p, V.add(V.mul(u, Math.cos(t) * r), V.mul(w, Math.sin(t) * r))); }; for (let i = 0; i < 7; i++) g.quad(q(a, i), q(a, i + 1), q(b, i + 1), q(b, i), c, 0); },
-  screenGeo() { const g = new Geo(), x = this.SW / 2, y = this.SH / 2, z = this.MZ + .0015; g.quad([-x, this.MY - y, z], [x, this.MY - y, z], [x, this.MY + y, z], [-x, this.MY + y, z], '#ffffff', MAT.radio, [0, 918 / 1024, 960 / 2048, 690 / 1024]); return g.v; }, // samme plass i teksturen som skjermen i bilradioen, for bare en av dem spiller om gangen
+  screenGeo() { const g = new Geo(), x = this.SW / 2, y = this.SH / 2, z = this.MZ + .0015; g.quad([-x, this.MY - y, z], [x, this.MY - y, z], [x, this.MY + y, z], [-x, this.MY + y, z], '#ffffff', MAT.radio, [0, 1268 / 1280, 960 / 2048, 1040 / 1280]); return g.v; }, // nederst i teksturen til bilradioen (interior/HEADUNIT)
   darkGeo() { const g = new Geo(); g.box(0, this.MY, this.MZ - .004, this.SW, this.SH, .006, '#07090a', MAT.paint); return g.v; },
   parts() {
     const mk = v => Gfx.mesh(v), all = new Geo(), put = (v, m) => { for (let i = 0; i < v.length; i += 12) { const p = M4.pt(m, [v[i], v[i + 1], v[i + 2]]), n = M4.dir(m, [v[i + 3], v[i + 4], v[i + 5]]); all.v.push(...p, ...n, ...v.slice(i + 6, i + 12)); } };
@@ -17028,83 +17044,165 @@ const GPC = {
     if (!this.dirty && time < this.next && time > this.next - 2) return; this.next = time + .5; this.dirty = false; const W = 960, H = 228, c = this.cv || (this.cv = Object.assign(document.createElement('canvas'), { width: W, height: H })), g = c.getContext('2d'), F = 'Bahnschrift,"Segoe UI",sans-serif', O = '#ff5500';
     g.setTransform(1, 0, 0, H / 540, 0, 0); g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, W, 540); g.fillStyle = '#1b1d1f'; g.fillRect(0, 0, W, 84); g.fillStyle = O; g.fillRect(0, 84, W, 6); g.textBaseline = 'middle'; g.textAlign = 'left'; const T = (s, x, y, z, col, w = 400, m = 900) => { g.font = `${w} ${z}px ${F}`; g.fillStyle = col; g.fillText(s, x, y, m); }, s = this.now, v = time - this.show < 1.4;
     T('SoundCloud', 30, 44, 44, '#ffffff', 700); g.textAlign = 'right'; T(v ? `Volume ${Math.round(this.vol * 100)}%` : this.cur ? this.cur[0] : '', W - 30, 44, 38, '#c9cdd0', 400, 520); g.textAlign = 'left';
-    if (!s) { g.textAlign = 'center'; T(this.ready || this.want ? 'Loading...' : 'Click to use', W / 2, 310, 66, '#333', 600); } else {
+    const vid = this.win && this.el.querySelector('video'); if (vid && vid.videoWidth) { const k = Math.min(W / vid.videoWidth, 450 / vid.videoHeight); g.fillStyle = '#111'; g.fillRect(0, 90, W, 450); g.drawImage(vid, (W - vid.videoWidth * k) / 2, 90, vid.videoWidth * k, vid.videoHeight * k); }
+    else if (!s) { g.textAlign = 'center'; T('Click to use', W / 2, 310, 66, '#333', 600); } else {
       g.fillStyle = O; g.beginPath(); g.arc(92, 190, 56, 0, 7); g.fill(); g.fillStyle = '#fff'; if (this.on) { g.fillRect(72, 162, 14, 56); g.fillRect(98, 162, 14, 56); } else { g.beginPath(); g.moveTo(76, 160); g.lineTo(122, 190); g.lineTo(76, 220); g.fill(); }
       T(s.u, 176, 156, 36, '#777', 400, 750); T(s.t, 176, 210, 52, '#222', 600, 750); g.fillStyle = '#cfcfcf'; g.fillRect(30, 274, W - 60, 14); g.fillStyle = O; g.fillRect(30, 274, (W - 60) * clamp(this.pos, 0, 1), 14); this.next3.forEach((q, i) => { T(q, 30, 338 + i * 62, 40, '#444'); g.fillStyle = '#dddddd'; g.fillRect(30, 368 + i * 62, W - 60, 2); });
     }
-    const gl = Gfx.gl; gl.activeTexture(gl.TEXTURE4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 690, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0);
+    const gl = Gfx.gl; gl.activeTexture(gl.TEXTURE4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 1040, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0);
   },
 
-  /* ---------- SoundCloud-spilleren ---------- */
-  save() { try { localStorage.setItem(this.KEY, JSON.stringify({ vol: this.vol, own: this.own, cur: this.cur && this.cur[1] })); } catch (e) { } },
-  /* Listene fra disken, så de man har limt inn */
+  /* ---------- SoundCloud-spilleren ----------
+   * Lyden fra rammen til SoundCloud når ikke filtrene i spillet. Derfor spiller musikken i et lite eget vindu (POP), som deler sin egen fanelyd etter at man har trykket Allow.
+   * suppressLocalAudioPlayback gjør at vinduet selv blir stille, så man hører bare lyden fra høyttalerne i garasjen, og lyden til spillet er aldri med. Ingenting lagres.
+   * Lyden går over en RTCPeerConnection på samme maskin, for da lever vinduet videre når spillet lastes på nytt med F5: det melder seg selv (hi), og man slipper å trykke Allow igjen.
+   * Spilleren på PC-skjermen er en fjernkontroll: den står stille, og det man klikker på der, spilles i vinduet.
+   * plain = uten garasjehøyttalerne (lyden rett fra rammen, bare styrken følger rommet). win = eget SoundCloud-vindu, for lister som er private. */
+  plain: false, win: null, pop: null, cap: false, pid: 0, hush: false, CAP: { suppressLocalAudioPlayback: true, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+  save() { try { localStorage.setItem(this.KEY, JSON.stringify({ vol: this.vol, list: this.cur, own: this.mine ? this.own : undefined })); } catch (e) { } },
   init() {
-    if (this.got) return this.got; let o = null; try { o = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { } if (o) { if (o.vol >= 0 && o.vol <= 1) this.vol = o.vol; if (Array.isArray(o.own)) this.own = o.own.filter(q => Array.isArray(q) && this.link(q[1])); }
-    const local = /^file:/.test(location.protocol) || /^localhost$/.test(location.hostname), done = () => { const L = Array.isArray(window.LOCAL_SOUNDCLOUD) ? window.LOCAL_SOUNDCLOUD : []; this.disk = L.filter(q => this.link(q[1])); this.lists = [...this.disk, ...this.own]; this.cur = this.lists.find(q => o && q[1] === o.cur) || this.lists[0] || null; this.dirty = true; if (this.el) this.bar(); };
+    if (this.got) return this.got; let o = null; try { o = JSON.parse(localStorage.getItem(this.KEY)); } catch (e) { } if (o && Array.isArray(o.list) && this.link(o.list[1])) this.cur = [String(o.list[0]), o.list[1]]; if (o && /^https:\/\/soundcloud\.com\//.test(o.own)) { this.own = o.own; this.mine = true; }
+    const local = /^file:/.test(location.protocol) || /^localhost$/.test(location.hostname), done = () => { const L = window.LOCAL_SOUNDCLOUD || {}; if (!this.mine) this.own = /^https:\/\/soundcloud\.com\//.test(L.window) ? L.window : ''; if (!this.cur && L.list && this.link(L.list[1])) this.cur = L.list; this.dirty = true; if (this.el) this.bar(); };
     return this.got = new Promise(r => { if (!local) { done(); return r(); } const s = document.createElement('script'); s.src = '../soundcloud.js'; s.onload = s.onerror = () => { done(); r(); }; document.head.append(s); });
   },
-  link: u => /^https:\/\/(api\.)?soundcloud\.com\/[\w-]+\/[\w/?=&%.:-]+$/.test(u) || /^https:\/\/soundcloud\.com\/[\w-]+\/?$/.test(u),
+  link: u => /^https:\/\/soundcloud\.com\/[\w-]+(\/[\w/?=&%.:-]+)?\/?$/.test(u),
+  src(q) { return `${this.HOST}/player/?url=${encodeURIComponent(q[1])}&auto_play=false&visual=false&show_artwork=true&color=%23ff5500&hide_related=true&show_comments=false&show_teaser=false&show_reposts=false&single_active=false`; },
   send(method, value) { if (this.ready && this.fr) this.fr.contentWindow.postMessage(JSON.stringify({ method, value }), this.HOST); },
-  load(q, play = true) {
-    if (!q) return; this.make(); this.cur = q; this.want = play; this.ready = this.on = false; this.now = null; this.next3 = []; this.pos = 0; this.sent = -1; this.say(''); this.fr.src = `${this.HOST}/player/?url=${encodeURIComponent(q[1])}&auto_play=false&visual=false&show_artwork=true&color=%23ff5500&hide_related=true&show_comments=false&show_teaser=false&show_reposts=false`;
-    clearTimeout(this.tm); this.tm = setTimeout(() => { if (!this.ready) this.say('No answer from SoundCloud. Check the internet.'); }, 12000); this.save(); this.bar();
+  post(m) { if (this.pop && !this.pop.closed) this.pop.postMessage({ pt: 1, ...m }, '*'); },
+  cmd(method, value) { if (this.plain) this.send(method, value); else this.post({ m: 'w', method, value }); },
+  get alive() { return !!(this.pop && !this.pop.closed && performance.now() - (this.hiAt || -1e9) < 9000); },
+  /* Lista på skjermen, og i vinduet hvis det er oppe */
+  load(q) {
+    if (!q) return; this.make(); this.stopWin(); this.cur = q; this.ready = this.on = this.want = false; this.now = null; this.next3 = this.all = []; this.pos = 0; this.sent = -1; this.say(''); this.fr.src = this.src(q); this.post({ m: 'load', src: this.src(q) });
+    clearTimeout(this.tm); this.tm = setTimeout(() => { if (!this.ready) this.say('No answer from SoundCloud. Check the internet and the link.'); }, 12000); this.save(); this.bar();
   },
-  got1(e) {
-    if (!this.fr || e.source !== this.fr.contentWindow || e.origin !== this.HOST) return; let d; try { d = JSON.parse(e.data); } catch (x) { return; } const v = d.value;
-    if (d.method === 'ready') { this.ready = true; clearTimeout(this.tm); for (const k of ['play', 'pause', 'playProgress', 'finish', 'error']) this.send('addEventListener', k); this.sent = -1; this.level(); this.send('getCurrentSound'); this.send('getSounds'); if (this.want) this.send('play'); }
-    else if (d.method === 'play') { this.on = this.want = true; RADIO.on = false; this.ask(); } else if (d.method === 'pause') { this.on = false; this.ask(); } else if (d.method === 'playProgress') { this.pos = v && v.relativePosition || 0; if (v && v.soundId !== this.id) { this.id = v.soundId; this.ask(); } return; }
-    else if (d.method === 'getCurrentSound') { if (v) this.now = { t: String(v.title || ''), u: String(v.user && v.user.username || '') }; } else if (d.method === 'getCurrentSoundIndex') this.i = v | 0; else if (d.method === 'getSounds') this.all = Array.isArray(v) ? v.map(q => q && q.title ? String(q.title) : '') : [];
-    else if (d.method === 'error') this.say('SoundCloud cannot play this. Try another song or list.'); else if (d.method === 'finish') this.on = false; this.next3 = (this.all || []).slice(this.i + 1).filter(Boolean).slice(0, 3); this.dirty = true; this.bar();
+  on1(e) {
+    if (this.fr && e.source === this.fr.contentWindow && e.origin === this.HOST) { let d; try { d = JSON.parse(e.data); } catch (x) { return; } return this.screen1(d.method, d.value); }
+    const d = e.data; if (!d || d.pt !== 1 || !e.source || e.source === window || this.fr && e.source === this.fr.contentWindow) return; if (d.m === 'hi') { if (this.pop !== e.source) { if (this.alive) return; this.pop = e.source; this.plain = false; this.init(); } this.hi(d); } else if (e.source === this.pop && d.m === 'offer') this.answer(d.sdp);
   },
+  /* Meldingene fra spilleren på PC-skjermen */
+  screen1(m, v) {
+    if (m === 'ready') { this.ready = true; clearTimeout(this.tm); for (const k of ['play', 'pause', 'seek', 'playProgress', 'finish', 'error']) this.send('addEventListener', k); this.sent = -1; this.level(); this.send('getCurrentSound'); this.send('getSounds'); if (this.plain && this.want) this.send('play'); else if (!this.plain && this.i && this.alive) this.show1(this.i); }
+    else if (m === 'getSounds') { this.all = Array.isArray(v) ? v.map(q => q && q.title ? String(q.title) : '') : []; this.after(); }
+    else if (m === 'error') this.say('SoundCloud cannot play this. Try another song or list.');
+    else if (this.plain) { if (m === 'play') { this.on = this.want = true; RADIO.on = false; this.ask(); } else if (m === 'pause' || m === 'finish') this.on = false; else if (m === 'playProgress') { this.pos = v && v.relativePosition || 0; if (v && v.soundId !== this.pid) { this.pid = v.soundId; this.ask(); } return; } else if (m === 'getCurrentSound') this.song(v); else if (m === 'getCurrentSoundIndex') this.i = v | 0; this.after(); }
+    else if (m === 'play') { this.send('pause'); if (performance.now() < (this.syn || 0)) return; this.ck = { id: v && v.soundId, ms: -1 }; clearTimeout(this.ct); this.ct = setTimeout(() => this.send('getCurrentSoundIndex'), 140); }
+    else if (m === 'seek' && v && performance.now() > (this.syn || 0)) { if (this.ck) this.ck.ms = v.currentPosition; else if (v.soundId === this.pid) this.cmd('seekTo', v.currentPosition); }
+    else if (m === 'getCurrentSoundIndex' && this.ck) { const c = this.ck, same = c.id === this.pid && v === this.i; this.ck = null; if (!this.cap) { this.first = v; return this.connect(); } this.want = true; RADIO.on = false; if (!same) { this.cmd('skip', v); this.cmd('play'); } else if (c.ms >= 0) { this.cmd('seekTo', c.ms); this.cmd('play'); } else this.toggle(); }
+    else if (m === 'getCurrentSound' && !this.now) { this.song(v); this.after(); }
+  },
+  song(v) { if (v) this.now = { t: String(v.title || ''), u: String(v.user && v.user.username || '') }; },
+  after() { this.next3 = (this.all || []).slice(this.i + 1).filter(Boolean).slice(0, 3); this.dirty = true; this.bar(); },
   ask() { for (const k of ['getCurrentSound', 'getCurrentSoundIndex', 'getSounds']) this.send(k); },
-  async toggle() { await this.init(); blip(1700, .02, .03); if (!this.fr || !this.cur) { if (this.cur) this.load(this.cur); return; } this.want = !(this.ready && this.on); this.send(this.want ? 'play' : 'pause'); this.dirty = true; },
+  show1(i) { this.syn = performance.now() + 1500; this.send('skip', i); }, // merker sangen i lista på skjermen uten å spille den der
+  /* Vinduet med musikken melder seg flere ganger i sekundet */
+  hi(d) {
+    this.hiAt = performance.now(); const s = d.st || {}, was = this.cap; this.cap = !!d.cap; this.post({ m: 'ok' }); if (this.win) return; if (this.cap && !was) { this.say(''); if (this.first >= 0) { this.post({ m: 'w', method: 'skip', value: this.first }); this.first = -1; } }
+    if (this.cap && AC && !this.link1 && performance.now() - (this.rq || -1e9) > 4000) { this.rq = performance.now(); this.post({ m: 'want' }); }
+    const on = !!s.on && !(performance.now() < (this.hold || 0)), n = s.id !== this.pid; this.pos = s.pos || 0; if (n && s.id) { this.pid = s.id; this.i = s.i | 0; if (this.ready) { this.show1(this.i); this.send('getSounds'); } } if (s.i !== undefined && s.i !== this.i) { this.i = s.i; if (this.ready) this.show1(this.i); }
+    if (s.t && (!this.now || this.now.t !== s.t)) { this.now = { t: s.t, u: s.u }; this.after(); } if (on !== this.on) { this.on = this.want = on; this.after(); }
+  },
+  async answer(sdp) {
+    try {
+      if (this.rtc) this.rtc.close(); const p = this.rtc = new RTCPeerConnection(); this.link1 = true; p.ontrack = e => this.wire(new MediaStream([e.track])); p.onconnectionstatechange = () => { if (p === this.rtc && /failed|closed|disconnected/.test(p.connectionState)) this.link1 = false; };
+      await p.setRemoteDescription({ type: 'offer', sdp }); const a = await p.createAnswer(); a.sdp = a.sdp.replace(/(a=fmtp:\d+ [^\r\n]*useinbandfec=1)/, '$1;stereo=1;sprop-stereo=1;maxaveragebitrate=510000'); await p.setLocalDescription(a); if (p.iceGatheringState !== 'complete') await new Promise(r => { const t = setTimeout(r, 2000); p.onicegatheringstatechange = () => { if (p.iceGatheringState === 'complete') { clearTimeout(t); r(); } }; }); this.post({ m: 'ans', sdp: p.localDescription.sdp });
+    } catch (e) { this.link1 = false; }
+  },
+  /* Lyden inn i høyttalerne: samme filter som valgte på lydsiden. Utgangen går utenom BUS.world, så musikken fortsetter i menyer og når man jobber i et annet vindu */
+  wire(st) {
+    const c = audio(); if (!c) return; if (!this.snd) { this.out = c.createGain(); this.out.connect(BUS.master); this.gate = c.createGain(); this.gate.gain.value = 0; this.snd = GarageRadioSound.create(c, this.out); this.snd.set(this.SOUND); this.gate.connect(this.snd.input); }
+    if (this.nd) this.nd.disconnect(); this.nd = null; if (!st) return; const a = this.au || (this.au = new Audio()); a.muted = true; a.srcObject = st; a.play().catch(() => { }); this.nd = c.createMediaStreamSource(st); this.nd.connect(this.gate); this.level();
+  },
+  /* Åpner vinduet med musikken. Må komme fra et klikk */
+  connect() {
+    this.plain = false; if (!this.cur) return; if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return this.say('This browser cannot send the music to the garage speakers. Use Chrome or Edge.', true);
+    if (this.alive) { if (!this.cap) this.say('Press the orange button in the small SoundCloud window, and then Allow.', true); try { this.pop.focus(); } catch (e) { } return; }
+    const w = window.open('', 'prosjektturbo-musikk', `popup,width=470,height=400,left=${Math.max(0, screenX + outerWidth - 500)},top=${screenY + 90}`); if (!w) return this.say('The browser stopped the music window. Allow pop-ups for the game and press play again.', true);
+    try { w.document.open(); w.document.write(this.popDoc()); w.document.close(); } catch (e) { w.close(); return this.say('Press play one more time.', true); } this.pop = w; this.hiAt = performance.now(); this.cap = this.link1 = false; this.say('Press the orange button in the small SoundCloud window, and then Allow.', true);
+  },
+  popDoc() {
+    return `<!DOCTYPE html><meta charset="utf-8"><title>Garage speakers</title><style>html,body{margin:0;height:100%;background:#1b1d1f;color:#e9ebec;font:15px Bahnschrift,"Segoe UI",sans-serif;overflow:hidden}body{display:flex;flex-direction:column}iframe{flex:1;border:0;width:100%;background:#f2f2f2}#a{position:fixed;inset:0;background:#1b1d1ff7;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:0 34px}#a[hidden]{display:none}h1{font-size:24px;margin:0}p{margin:0;line-height:1.45}button{font:600 19px Bahnschrift,"Segoe UI",sans-serif;background:#f50;color:#fff;border:0;border-radius:4px;padding:14px 20px;cursor:pointer}#e{color:#ffb38a}#f{padding:9px 14px}</style>
+<iframe allow="autoplay; encrypted-media" src="${this.src(this.cur).replace(/&/g, '&amp;')}"></iframe><div id="f">The music comes out of the garage speakers. Keep this window open. You can minimize it.</div><div id="a"><h1>Garage speakers</h1><p>Press the button, and then <b>Allow</b>. Leave the switch for tab audio on. Only this little window is shared, with the game.</p><button id="b">Turn on the speakers</button><p id="e"></p></div>
+<script>(${function (HOST, CAP) {
+      let S = null, pc = null, ready = false, play = false, last = performance.now(); const $ = q => document.querySelector(q), F = $('iframe'), st = {}, G = window.opener, up = m => { try { G.postMessage({ pt: 1, ...m }, '*'); } catch (e) { } }, hi = () => up({ m: 'hi', cap: !!S, st }), w = (method, value) => { if (ready) F.contentWindow.postMessage(JSON.stringify({ method, value }), HOST); }, ask = () => { w('getCurrentSound'); w('getCurrentSoundIndex'); };
+      setInterval(() => { if (!G || G.closed) return close(); if (st.on && performance.now() - last > 90000) w('pause'); hi(); }, 400);
+      addEventListener('message', async e => {
+        if (e.source === F.contentWindow) { if (e.origin !== HOST) return; let d; try { d = JSON.parse(e.data); } catch (x) { return; } const m = d.method, v = d.value; if (m === 'ready') { ready = true; for (const k of ['play', 'pause', 'playProgress', 'finish']) w('addEventListener', k); w('setVolume', 100); ask(); if (play && S) w('play'); } else if (m === 'play') { st.on = true; st.id = v && v.soundId; ask(); } else if (m === 'pause' || m === 'finish') st.on = false; else if (m === 'playProgress') { st.pos = v.relativePosition; if (v.soundId !== st.id) { st.id = v.soundId; ask(); } return; } else if (m === 'getCurrentSound' && v) { st.t = String(v.title || ''); st.u = String(v.user && v.user.username || ''); } else if (m === 'getCurrentSoundIndex') st.i = v | 0; return hi(); }
+        const d = e.data; if (e.source !== G || !d || d.pt !== 1) return; last = performance.now(); if (d.m === 'w') w(d.method, d.value); else if (d.m === 'load') { ready = false; play = true; st.on = false; st.id = st.t = undefined; st.pos = 0; F.src = d.src; } else if (d.m === 'ans' && pc) pc.setRemoteDescription({ type: 'answer', sdp: d.sdp }).catch(() => { }); else if (d.m === 'bye') close();
+        else if (d.m === 'want' && S) { if (pc) pc.close(); const p = pc = new RTCPeerConnection(), t = S.getAudioTracks()[0]; t.contentHint = 'music'; const s = p.addTrack(t, S); await p.setLocalDescription(await p.createOffer()); if (p.iceGatheringState !== 'complete') await new Promise(r => { const q = setTimeout(r, 2000); p.onicegatheringstatechange = () => { if (p.iceGatheringState === 'complete') { clearTimeout(q); r(); } }; }); try { const q = s.getParameters(); q.encodings[0].maxBitrate = 510000; await s.setParameters(q); } catch (x) { } up({ m: 'offer', sdp: p.localDescription.sdp }); }
+      });
+      $('#b').onclick = async () => {
+        $('#e').textContent = ''; try { const s = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: CAP, preferCurrentTab: true }), a = s.getAudioTracks()[0]; if (!a) { s.getTracks().forEach(t => t.stop()); $('#e').textContent = 'The sound was not shared. Try again, and leave the switch for tab audio on.'; return; }
+          s.getVideoTracks().forEach(t => t.stop()); S = new MediaStream([a]); a.onended = () => { S = null; w('pause'); $('#a').hidden = false; hi(); }; $('#a').hidden = true; play = true; hi(); setTimeout(() => w('play'), 250); try { G.focus(); } catch (x) { } } catch (x) { $('#e').textContent = 'The speakers are still off. Press the button again, and then Allow.'; }
+      };
+    }})(${JSON.stringify(this.HOST)}, ${JSON.stringify(this.CAP)})<\/script>`;
+  },
+  /* eget SoundCloud-vindu: for lister som bare virker når man er logget inn. Lyden hentes fra fanen man velger, og bildet av den vises på PC-en */
+  openWin() { if (!this.own) return; this.sw = window.open(this.own, 'prosjektturbo-soundcloud', `popup,width=1100,height=760,left=${screenX + 60},top=${screenY + 60}`); this.step = true; this.say(''); this.bar(); },
+  async connectWin() {
+    let s; try { const c = window.CaptureController ? new CaptureController() : undefined; try { if (c && c.setFocusBehavior) c.setFocusBehavior('no-focus-change'); } catch (e) { } s = await navigator.mediaDevices.getDisplayMedia({ controller: c, video: { displaySurface: 'browser', frameRate: 15 }, audio: this.CAP, selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'exclude', surfaceSwitching: 'exclude', systemAudio: 'exclude' }); this.cc = c; } catch (e) { return this.say('Nothing was connected. Press Connect and choose the tab with SoundCloud.'); }
+    const a = s.getAudioTracks()[0]; if (!a) { s.getTracks().forEach(t => t.stop()); return this.say('The sound was not shared. Press Connect again, choose the SoundCloud tab, and leave the switch for tab audio on.'); }
+    this.cmd('pause'); this.plain = false; this.win = s; this.step = false; this.hush = false; this.on = true; RADIO.on = false; this.now = { t: 'SoundCloud', u: 'Your own window' }; this.next3 = []; this.say(''); this.wire(new MediaStream([a])); a.onended = () => { if (this.win === s) this.stopWin(); }; const v = this.el.querySelector('video'); v.srcObject = s; v.play().catch(() => { }); this.dirty = true; this.bar(); try { if (this.cc && this.cc.forwardWheel) await this.cc.forwardWheel(v); } catch (e) { }
+  },
+  stopWin() { const s = this.win; if (!s) return; this.win = null; s.getTracks().forEach(t => t.stop()); this.wire(null); this.link1 = false; this.on = false; this.now = null; this.el.querySelector('video').srcObject = null; this.dirty = true; this.bar(); },
+  async toggle() {
+    await this.init(); if (this.win) { this.hush = !this.hush; this.on = !this.hush; if (this.on) RADIO.on = false; this.level(); this.dirty = true; return this.bar(); } if (!this.cur || !this.plain && !(this.alive && this.cap)) { if (!this.view) return this.enter(); return this.connect(); }
+    blip(1700, .02, .03); if (this.plain && !(this.fr && this.fr.src)) this.load(this.cur); this.want = !this.on; if (this.want) RADIO.on = false; else this.hold = performance.now() + 600; this.cmd(this.want ? 'play' : 'pause'); if (!this.want && !this.plain) { this.on = false; this.after(); }
+  },
   click() { return this.toggle(); },
-  skip(d) { if (!this.fr || !this.on) return this.toggle(); blip(1400, .015, .025); this.send(d < 0 ? 'prev' : 'next'); },
+  skip(d) { if (this.win) return; if (!this.on) return this.toggle(); blip(1400, .015, .025); this.cmd(d < 0 ? 'prev' : 'next'); },
   channel(d) { return this.skip(d); }, name() { return this.now ? this.now.t : this.cur ? this.cur[0] : 'SoundCloud'; },
   volume(n) { this.vol = clamp(this.vol + n * .05, 0, 1); this.show = time; this.dirty = true; clearTimeout(this.sv); this.sv = setTimeout(() => this.save(), 400); this.level(); this.bar(); },
-  /* Legger til en lenke man limer inn */
+  /* Lenken man limer inn. Den blir lista, og huskes */
   add(t) {
     let u = String(t).trim().replace(/^(https?:\/\/)?(www\.|m\.)?soundcloud\.com/i, 'https://soundcloud.com'); u = u.replace(/[?#].*$/, q => (q.match(/secret_token=[\w-]+/) || [''])[0].replace(/^(.)/, '?$1')); if (!u) return;
-    if (/^https:\/\/soundcloud\.com\/(discover|you|stream|search|feed)(\/|$)/i.test(u) || /^https:\/\/soundcloud\.com\/[\w-]+\/likes\/?$/.test(u)) return this.say('SoundCloud keeps that list private. Put the songs in your own playlist, make it public, and paste that link.');
-    if (!this.link(u)) return this.say('Paste a link to a playlist or a song, like soundcloud.com/name/sets/playlist'); let q = this.lists.find(q => q[1] === u); if (!q) { const p = u.split('?')[0].split('/').filter(Boolean); q = [decodeURIComponent(p[p.length - 1]).replace(/-/g, ' ').slice(0, 28), u]; this.own.push(q); this.lists.push(q); } this.load(q); return true;
+    if (/^https:\/\/soundcloud\.com\/(discover|you|stream|search|feed)(\/|$)/i.test(u) || /^https:\/\/soundcloud\.com\/[\w-]+\/likes\/?$/.test(u)) { this.own = u; this.mine = true; this.save(); this.bar(); return this.say('That list is private, so it plays in your own SoundCloud window. Press Open my SoundCloud list.'); }
+    if (!this.link(u)) return this.say('Paste a link to a playlist, like soundcloud.com/name/sets/playlist'); const p = u.split('?')[0].split('/').filter(Boolean); this.load([decodeURIComponent(p[p.length - 1]).replace(/-/g, ' ').slice(0, 40), u]); return true;
   },
-  drop(q) { this.own = this.own.filter(p => p !== q); this.lists = this.lists.filter(p => p !== q); this.save(); this.bar(); },
 
-  /* ---------- Styrken: samme rom og vegger som lyden valgte, men uten filter ---------- */
+  /* ---------- Styrken. Med høyttalerne gjør filteret hele jobben. Uten dem følger bare styrken rommet ---------- */
   ear() { const [e, t] = EAR || [[P.x, 1.65, P.z], [P.x + 1, 1.65, P.z]], d = HUS.doors.find(q => q.id === 'inner'); return { x: e[0], y: e[1], z: e[2], yaw: Math.atan2(t[2] - e[2], t[0] - e[0]), gate: 1, door: d ? Math.min(1, Math.abs(d.a) / 1.2) : 0, cabin: mode === 'car' && !VIEW.third ? 1 : 0 }; },
-  rel() { if (TRACK.on) return 0; const e = this.ear(), L = q => GarageRadioSound.level(this.SOUND, q, 'sang'), d = Math.hypot(e.x - 115.5, e.z - 515); return this.k > 0 ? 1 : Math.min(1, L(e) / L({ x: 115.5, z: 515 })) * (e.cabin ? .4 : 1) * clamp((170 - d) / 90, 0, 1); },
-  level() { const v = Math.round(100 * this.vol * this.rel() * Math.min(1, VOL.master * 1.6)); if (v !== this.sent && this.ready) { this.sent = v; this.send('setVolume', v); } },
+  far(e) { return TRACK.on ? 0 : clamp((170 - Math.hypot(e.x - 115.5, e.z - 515)) / 90, 0, 1); },
+  rel() { const e = this.ear(), L = q => GarageRadioSound.level(this.SOUND, q, 'sang'); return this.k > 0 ? 1 : this.far(e) * Math.min(1, L(e) / L({ x: 115.5, z: 515 })) * (e.cabin ? .4 : 1); },
+  level() {
+    if (this.snd) { const e = this.ear(); this.snd.place(e); this.gate.gain.setTargetAtTime(this.nd && !this.hush ? .9 * 4 * this.vol * this.vol * this.far(e) : 0, AC.currentTime, .05); }
+    const v = this.plain ? Math.round(100 * this.vol * this.rel() * Math.min(1, VOL.master * 1.6)) : 0; if (v !== this.sent && this.ready) { this.sent = v; this.send('setVolume', v); }
+  },
   tick() {
-    if (!this.fr) return; if (this.on && (RADIO.on || TRACK.on)) { this.want = this.on = false; this.send('pause'); this.dirty = true; } const t = performance.now(); if (t - (this.at || 0) > 80) { this.at = t; this.level(); }
+    const t = performance.now(); if (!this.el && !this.snd && !this.pop) return; if (this.on && (RADIO.on || TRACK.on) && !(t < (this.hold || 0))) { this.hold = t + 600; if (this.win) this.hush = true; else this.cmd('pause'); this.want = this.on = false; this.after(); } if (!this.win && this.cap && !this.alive) { this.cap = this.link1 = this.on = false; this.wire(null); this.after(); }
+    if (t - (this.at || 0) > 50) { this.at = t; this.level(); } if (!this.el) return;
     if (document.activeElement === this.fr) { if (!this.ft) this.ft = t; else if (t - this.ft > 250) { this.ft = 0; window.focus(); this.el.focus({ preventScroll: true }); } } else this.ft = 0; // et klikk i SoundCloud tar tastaturet med seg. Det hentes tilbake, så Esc alltid virker
-    if (this.view) { const e = this.el.querySelector('.pgs i'); if (e) e.style.width = this.pos * 100 + '%'; }
+    if (this.view) { const e = this.el.querySelector('.pgs i'); if (e) e.style.width = (this.win ? 0 : this.pos * 100) + '%'; }
   },
 
   /* ---------- Skjermen på nært hold ---------- */
   make() {
     if (this.el) return; const s = document.createElement('style'); s.textContent = `#menu.gpc{background:none;backdrop-filter:none;padding:0;pointer-events:none}
-#gpc{position:fixed;left:-3000px;top:0;width:900px;height:506px;z-index:40;display:flex;flex-direction:column;background:#f2f2f2;color:#222;overflow:hidden;--f:13px;font:400 var(--f) Bahnschrift,"Segoe UI",sans-serif;user-select:none;opacity:0;pointer-events:none}#gpc.up{opacity:1;pointer-events:auto;transition:opacity .15s}
-#gpc iframe{flex:1;min-height:0;width:100%;border:0;background:#f2f2f2}#gpc .hd,#gpc .ft{flex:none;display:flex;align-items:center;gap:.7em;background:#1b1d1f;color:#e9ebec;padding:.55em .9em}#gpc .hd{border-bottom:2px solid #f50}#gpc .ls{display:flex;gap:.4em;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
-#gpc button{font:600 1em Bahnschrift,"Segoe UI",sans-serif;color:#e9ebec;background:#33383b;border:0;border-radius:3px;padding:.42em .8em .34em;cursor:pointer;white-space:nowrap}#gpc button:hover{background:#4a5054}#gpc .ls button.on{background:#f50;color:#fff}#gpc .ls span{margin-left:.6em;opacity:.7}#gpc .ls span:hover{opacity:1}
-#gpc input[type=text]{font:400 1em Bahnschrift,"Segoe UI",sans-serif;width:17em;background:#0e1011;color:#fff;border:1px solid #50575b;border-radius:3px;padding:.38em .6em;user-select:text}#gpc .nw{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#gpc .nw b{font-weight:600;margin-right:.5em}#gpc .pgs{height:3px;flex:none;background:#3a3f42}#gpc .pgs i{display:block;height:100%;width:0;background:#f50}
-#gpc .ft svg{width:1.15em;height:1.15em;fill:currentColor;display:block}#gpc .ft button{padding:.5em .7em}#gpc .pl{background:#f50!important}#gpc input[type=range]{width:9em;accent-color:#f50;cursor:pointer}#gpc .vl{width:2.9em;text-align:right;font-variant-numeric:tabular-nums}#gpc .ms{flex:none;background:#fff1e6;color:#7a2a00;padding:.5em .9em}#gpc .ms:empty{display:none}#gpc .no{flex:1;display:grid;place-items:center;text-align:center;font-size:1.3em;padding:2em}#gpc .no[hidden],#gpc iframe[hidden]{display:none}`; document.head.append(s);
+#gpc{position:fixed;left:-3000px;top:0;width:900px;height:506px;z-index:40;display:flex;flex-direction:column;background:#f2f2f2;color:#222;overflow:hidden;--f:13px;font:400 var(--f) Bahnschrift,"Segoe UI",sans-serif;user-select:none;opacity:0;pointer-events:none}#gpc.up{opacity:1;pointer-events:auto;transition:opacity .15s}#gpc [hidden]{display:none!important}
+#gpc iframe,#gpc video{flex:1;min-height:0;width:100%;border:0;background:#f2f2f2}#gpc video{object-fit:contain;background:#111;cursor:pointer}#gpc .hd,#gpc .ft{flex:none;display:flex;align-items:center;gap:.7em;background:#1b1d1f;color:#e9ebec;padding:.55em .9em}#gpc .hd{border-bottom:2px solid #f50}#gpc .hd b{flex:1;min-width:0;font-weight:600;font-size:1.15em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#gpc button{font:600 1em Bahnschrift,"Segoe UI",sans-serif;color:#e9ebec;background:#33383b;border:0;border-radius:3px;padding:.42em .8em .34em;cursor:pointer;white-space:nowrap}#gpc button:hover{background:#4a5054}
+#gpc input[type=text]{font:400 1em Bahnschrift,"Segoe UI",sans-serif;width:21em;background:#0e1011;color:#fff;border:1px solid #50575b;border-radius:3px;padding:.38em .6em;user-select:text}#gpc .nw{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#gpc .nw b{font-weight:600;margin-right:.5em}#gpc .pgs{height:3px;flex:none;background:#3a3f42}#gpc .pgs i{display:block;height:100%;width:0;background:#f50}
+#gpc .ft svg{width:1.15em;height:1.15em;fill:currentColor;display:block}#gpc .ft button{padding:.5em .7em}#gpc .pl,#gpc .go{background:#f50!important;color:#fff!important}#gpc input[type=range]{width:9em;accent-color:#f50;cursor:pointer}#gpc .vl{width:2.9em;text-align:right;font-variant-numeric:tabular-nums}#gpc .ms{flex:none;background:#fff1e6;color:#7a2a00;padding:.5em .9em;display:flex;gap:1em;align-items:center}#gpc .ms span{flex:1}
+#gpc .no{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:.9em;padding:0 12%;font-size:1.15em;line-height:1.45}#gpc .no h2{font-size:1.9em;font-weight:600;margin:0}#gpc .no p{margin:0;max-width:38em;color:#444}#gpc .no form{display:flex;gap:.5em;width:100%}#gpc .no form[data-n] button{flex:none}#gpc .no input{flex:1;font-size:1.15em;padding:.6em .7em;background:#fff;color:#111;border:2px solid #f50}#gpc .no button{font-size:1.1em;padding:.6em 1.1em .52em}#gpc .no hr{width:100%;border:0;border-top:1px solid #ccc;margin:.3em 0}`; document.head.append(s);
     const I = p => `<svg viewBox="0 0 24 24"><path d="${p}"/></svg>`, o = this.el = document.createElement('div'); o.id = 'gpc'; this.IC = [I('M7 4l14 8-14 8z'), I('M6 4h5v16H6zM13 4h5v16h-5z')];
-    o.innerHTML = `<div class="hd"><div class="ls"></div><input type="text" spellcheck="false" placeholder="Paste a SoundCloud link"><button data-a="add">Add</button></div><div class="ms"></div><div class="no">Paste a link to a public SoundCloud playlist above.</div><iframe allow="autoplay; encrypted-media" title="SoundCloud" hidden></iframe><div class="pgs"><i></i></div><div class="ft"><button data-a="prev" aria-label="Previous">${I('M5 4h3v16H5zM20 4v16L9 12z')}</button><button class="pl" data-a="play" aria-label="Play"></button><button data-a="next" aria-label="Next">${I('M16 4h3v16h-3zM4 4l11 8L4 20z')}</button><div class="nw"><b></b><span></span></div><span>Volume</span><input type="range" tabindex="-1" min="0" max="100" aria-label="Volume"><span class="vl"></span><button data-a="exit">Back (Esc)</button></div>`;
-    this.fr = o.querySelector('iframe'); document.body.append(o); const tx = o.querySelector('input[type=text]'), go = () => { if (this.add(tx.value)) { tx.value = ''; tx.blur(); } }; addEventListener('message', e => this.got1(e));
-    o.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.l) { const q = this.lists[+b.dataset.l]; if (e.target.closest('span')) return this.drop(q); return q !== this.cur || !this.fr.src ? this.load(q) : this.toggle(); } const a = b.dataset.a; if (a === 'add') go(); else if (a === 'play') this.toggle(); else if (a === 'prev') this.skip(-1); else if (a === 'next') this.skip(1); else if (a === 'exit') play(); };
-    tx.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') go(); else if (e.key === 'Escape') { e.preventDefault(); tx.blur(); } }; tx.onkeyup = e => e.stopPropagation(); o.querySelector('input[type=range]').oninput = e => this.volume((e.target.value / 100 - this.vol) / .05);
-    for (const c of ['.hd', '.ft']) o.querySelector(c).onwheel = e => { if (c === '.hd') o.querySelector('.ls').scrollLeft += e.deltaY; else this.volume(e.deltaY < 0 ? 1 : -1); };
-    o.tabIndex = -1; o.style.outline = 'none'; addEventListener('resize', () => this.place());
+    o.innerHTML = `<div class="hd"><b></b><input type="text" spellcheck="false" placeholder="Paste another playlist link"><button data-a="add">Use this list</button><button data-a="mine">My own list</button></div><div class="ms" hidden><span></span><button data-a="plain">Play without garage speakers</button></div>
+<div class="no n1"><h2>Your playlist</h2><p class="ow">Your own list is private, so it plays in a SoundCloud window where you are signed in. The sound comes out of the garage speakers.</p><form class="ow" data-n><button type="button" class="go" data-a="win">Open my SoundCloud list</button><button type="button" data-a="step">It is already open</button></form><hr class="ow"><p>A public playlist plays right here on the PC. Paste the link, and the PC remembers it.</p><form class="pf"><input type="text" spellcheck="false" placeholder="https://soundcloud.com/your-name/sets/your-playlist"><button>Use this list</button></form></div>
+<div class="no n2" hidden><h2>Connect the SoundCloud window</h2><p>1. Press play in the SoundCloud window that opened. Sign in there first if you have to.</p><p>2. Press Connect, choose the tab with SoundCloud, and leave the switch for tab audio on.</p><form><button type="button" class="go" data-a="cwin">Connect</button><button type="button" data-a="nowin">Cancel</button></form></div>
+<iframe allow="autoplay; encrypted-media" title="SoundCloud" hidden></iframe><video muted playsinline hidden title="Click to go to the SoundCloud window"></video><div class="pgs"><i></i></div><div class="ft"><button data-a="prev" aria-label="Previous">${I('M5 4h3v16H5zM20 4v16L9 12z')}</button><button class="pl" data-a="play" aria-label="Play"></button><button data-a="next" aria-label="Next">${I('M16 4h3v16h-3zM4 4l11 8L4 20z')}</button><div class="nw"><b></b><span></span></div><button data-a="nowin" class="dw">Disconnect</button><span>Volume</span><input type="range" tabindex="-1" min="0" max="100" aria-label="Volume"><span class="vl"></span><button data-a="exit">Back (Esc)</button></div>`;
+    this.fr = o.querySelector('iframe'); document.body.append(o); const go = tx => { if (this.add(tx.value)) { tx.value = ''; tx.blur(); } }, T = [...o.querySelectorAll('input[type=text]')];
+    o.onclick = e => { if (e.target.tagName === 'VIDEO') { try { this.sw.focus(); } catch (x) { } return; } const b = e.target.closest('button'), a = b && b.dataset.a; if (!a) return; if (a === 'add') go(T[0]); else if (a === 'play') this.toggle(); else if (a === 'prev') this.skip(-1); else if (a === 'next') this.skip(1); else if (a === 'exit') play(); else if (a === 'win') this.openWin(); else if (a === 'mine') { if (this.on) this.toggle(); this.cur = null; this.ready = false; this.fr.removeAttribute('src'); this.save(); this.say(''); this.bar(); } else if (a === 'step') { this.step = true; this.say(''); this.bar(); } else if (a === 'cwin') this.connectWin(); else if (a === 'nowin') { this.step = false; this.stopWin(); this.say(''); this.bar(); } else if (a === 'plain') { this.plain = true; this.say(''); this.sent = -1; this.want = true; this.level(); this.send('play'); } };
+    o.querySelector('.pf').onsubmit = e => { e.preventDefault(); go(T[1]); }; for (const tx of T) { tx.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(tx); } else if (e.key === 'Escape') { e.preventDefault(); tx.blur(); } }; tx.onkeyup = e => e.stopPropagation(); } o.querySelector('input[type=range]').oninput = e => this.volume((e.target.value / 100 - this.vol) / .05);
+    o.querySelector('.ft').onwheel = e => this.volume(e.deltaY < 0 ? 1 : -1); o.tabIndex = -1; o.style.outline = 'none'; addEventListener('resize', () => this.place());
   },
-  say(t) { this.msg = t; if (this.el) this.el.querySelector('.ms').textContent = t; },
+  say(t, plain) { if (!this.el) return; const o = this.el.querySelector('.ms'); o.hidden = !t; o.firstChild.textContent = t; o.lastChild.hidden = !plain; },
   bar() {
-    const o = this.el; if (!o) return; const $ = q => o.querySelector(q), S = this.lists.map((q, i) => `<button data-l="${i}"${q === this.cur ? ' class="on"' : ''}>${esc(q[0])}${this.own.includes(q) ? '<span title="Remove">✕</span>' : ''}</button>`).join(''); if (S !== this.ls) { this.ls = S; $('.ls').innerHTML = S; }
-    const p = this.on ? 1 : 0; if (p !== this.pl) { this.pl = p; $('.pl').innerHTML = this.IC[p]; } $('.nw b').textContent = this.now ? this.now.t : ''; $('.nw span').textContent = this.now ? this.now.u : ''; $('.vl').textContent = Math.round(this.vol * 100) + '%'; $('input[type=range]').value = this.vol * 100; const e = !!this.cur && !!this.fr.src; $('.no').hidden = e; this.fr.hidden = !e;
+    const o = this.el; if (!o) return; const $ = q => o.querySelector(q), w = !!this.win, l = !!this.cur && !w && !this.step; $('.hd b').textContent = w ? 'Your own SoundCloud window' : this.cur && !this.step ? this.cur[0] : 'SoundCloud'; $('.hd input').hidden = $('[data-a=add]').hidden = !l; $('[data-a=mine]').hidden = !l || !this.own; $('.n1').hidden = l || w || !!this.step; $('.n2').hidden = !this.step; this.fr.hidden = !(l && this.fr.src); $('video').hidden = !w; for (const e of o.querySelectorAll('.ow')) e.hidden = !this.own; $('.dw').hidden = !w; for (const a of ['prev', 'next']) $(`[data-a=${a}]`).hidden = w || !l; $('.pl').hidden = !w && !l;
+    const p = this.on ? 1 : 0; if (p !== this.pl) { this.pl = p; $('.pl').innerHTML = this.IC[p]; } $('.nw b').textContent = this.now ? this.now.t : ''; $('.nw span').textContent = this.now ? this.now.u : ''; $('.vl').textContent = Math.round(this.vol * 100) + '%'; $('input[type=range]').value = this.vol * 100;
   },
   FOV: .62, get dist() { const t = Math.tan(this.FOV / 2), a = innerWidth / innerHeight; return Math.max(this.SH / 2 / (.90 * t), this.SW / 2 / (.94 * t * a)); },
   place() { if (!this.el) return; const h = innerHeight * this.SH / 2 / (this.dist * Math.tan(this.FOV / 2)), w = h * this.SW / this.SH, s = this.el.style; s.width = w + 'px'; s.height = h + 'px'; s.left = (innerWidth - w) / 2 + 'px'; s.top = (innerHeight - h) / 2 + 'px'; s.setProperty('--f', Math.max(11, h * .0235) + 'px'); },
   async enter() {
-    if (this.view || HELD && HELD.furn) return; blip(520, .05, .04, 'triangle', 780); this.make(); this.say(''); this.from = EAR ? [[...EAR[0]], [...EAR[1]], fov] : null; UI.show({ title: 'SoundCloud', pc: 1 }); await this.init(); if (this.cur && !this.fr.src) this.load(this.cur, false); else this.bar();
+    if (this.view || HELD && HELD.furn) return; blip(520, .05, .04, 'triangle', 780); this.make(); this.say(''); this.from = EAR ? [[...EAR[0]], [...EAR[1]], fov] : null; UI.show({ title: 'SoundCloud', pc: 1 }); await this.init(); if (this.cur && !this.fr.src) { const c = this.cur; this.fr.src = this.src(c); this.ready = false; } this.bar();
   },
   render() { const o = $('menu'); o.className = 'gpc'; o.hidden = false; o.innerHTML = '<div class="msg"></div>'; this.bar(); },
   cam(dt, c) {
@@ -17117,9 +17215,9 @@ const GPC = {
     if (TRACK.on || !this.m || this.view || Math.hypot(P.x - this.X, P.z - this.Z) > 4) return []; const p = PAD.live, l = time - this.show < 1.2 ? `Volume ${Math.round(this.vol * 100)}%` : p ? 'SoundCloud. A: use. D-pad: volume and next song' : this.on ? 'SoundCloud. Click: use. Scroll: volume' : 'Use SoundCloud';
     return [{ l, r: 2.9, radio: 1, hold: 1, out: [{ mesh: this.m.dark, m: this.M() }], f: () => this.enter(), wheel: q => this.volume(q) }];
   },
-  draw(add) { if (TRACK.on || !this.m) return; const M0 = this.M(); add(this.m.dark, M0); if (RADIO.on && !this.view) return; const [e] = EAR || [[P.x, 0, P.z]]; if (Math.hypot(e[0] - this.X, e[2] - this.Z) < 25) { this.paint(); add(this.m.screen, M0); } }
+  draw(add) { if (TRACK.on || !this.m) return; const M0 = this.M(); add(this.m.dark, M0); const [e] = EAR || [[P.x, 0, P.z]]; if (Math.hypot(e[0] - this.X, e[2] - this.Z) < 25) { this.paint(); add(this.m.screen, M0); } }
 };
-{ const G = GPC, ap = GARAGE.apply, dr = GARAGE.draw, t = targets, zb = ZOOM.by, mf = MUSIC.frame, cm = camera, ur = UI.render, ud = UI.do, uk = UI.key; try { const o = JSON.parse(localStorage.getItem(G.KEY)); if (o && o.vol >= 0 && o.vol <= 1) G.vol = o.vol; } catch (e) { }
+{ const G = GPC, ap = GARAGE.apply, dr = GARAGE.draw, t = targets, zb = ZOOM.by, mf = MUSIC.frame, cm = camera, ur = UI.render, ud = UI.do, uk = UI.key; try { const o = JSON.parse(localStorage.getItem(G.KEY)); if (o && o.vol >= 0 && o.vol <= 1) G.vol = o.vol; } catch (e) { } addEventListener('message', e => G.on1(e));
   GARAGE.apply = function (...a) { if (!G.m) G.parts(); return ap.apply(this, a); }; GARAGE.draw = function (add) { dr.call(this, add); G.draw(add); }; MUSIC.frame = function () { mf.call(this); G.tick(); };
   targets = () => [...t(), ...G.targets()]; ZOOM.by = function (v) { if (mode === 'walk' && near && near.wheel && !mapOn && !UI.open) return near.wheel(-v / .08); return zb.call(this, v); };
   camera = dt => mode === 'walk' || G.k ? G.cam(dt, cm(dt)) : cm(dt);
@@ -17161,7 +17259,7 @@ const PHYTEST = {
   LIST: {
     31: ['Main', 'Weight on the springs', 'The weight moves when you brake, turn and lift off. Off: the car feels flat and steady.'],
     32: ['Main', 'You control the grip', 'Too much throttle makes the front wheels spin and push wide. Off: the game eases off for you.'],
-    33: ['Main', 'Turbo pulls the wheel', 'With the turbo, full throttle pulls the car a little to one side in 4th and 5th gear. Off: it goes straight.'],
+    33: ['Main', 'Turbo pulls the wheel', 'On full throttle the car pulls to one side when the turbo builds boost and the front tyres are close to losing grip. Most in 4th gear. Off: it goes straight.'],
     34: ['Main', 'Rear end can slide', 'The rear steps out if you lift off in a corner. Off: the rear stays in place more.'],
     35: ['Brakes', 'Turn while braking', 'The front tyres keep grip for steering when you brake in a corner. Off: full braking makes the car go more straight on.'],
     36: ['Brakes', 'Loose rear on the brakes', 'The rear steps out much more if you brake in a corner. It starts as off, and then the rear stays in place more.'],
@@ -17469,7 +17567,7 @@ CLOCK.rate = 0; setClock(15);
 /* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, det andre i Options */
 RINGTUNING.RIMPICK = false; PHYTEST.start();
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes and tyres. Everything is free here.'), physicsCard = open('Physics test', 'pt_34', 'physicsTest', 'Turn the driving physics on and off. Everything is on from the start, and that is harder.'), common = () => [tuningCard, physicsCard, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 19:50', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 19:59', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
@@ -17501,7 +17599,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798829425627', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798829952355', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
