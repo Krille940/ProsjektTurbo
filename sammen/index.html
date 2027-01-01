@@ -2216,6 +2216,9 @@ const FEEL = { LIFT: 2.5, REAR: .22, FAR: .95, KEY: .8, ROLL: .2, TUG: .45, NA: 
 const ABS = { front: .135, rear: .06, band: .03, turn: .1, fast: .135, loose: .06 };
 /* SVING PÅ BREMSEN (01.01.2027, Flugplatz: bilen gikk rett fram på full brems). Rett fram bremser forhjulene som før. Svinger man, slipper ABS foran tidligere (turn), så dekkene har grep igjen til å svinge.
  * Mot 195 km/t går den tilbake til vanlig (fast), så bakenden ikke slenger ut når man bremser og svinger brått. loose = grep bak som blir borte når man bremser og svinger samtidig, også det bare i middels fart. Bryter 35 (på) og 36 (av fra start, for bakenden går mye ut i 200). (anslag) */
+/* MER BREMS (01.01.2027: 50 % mer bremsekraft). Dekkene bestemte bremselengden, så mer kraft alene merkes bare på halv brems. grip = hvor mye hardere dekkene tar når man bremser rett fram på fast dekke. rate = hvor fort bremsen biter (før 12).
+ * Det ekstra taket slippes når man svinger, så bilen svinger på bremsen og bakenden oppfører seg som før. (anslag) */
+const BITE = { grip: .25, rate: 18 };
 /* KJØREHJELP: ett tall for alt som holder bilen igjen. 0 = ingen, 1 = full (slik det var fram til 31.12.2026, da kunne bilen nesten ikke skrense).
  * Styrer hvor mye spillet kontrastyrer for deg, hvor langt forhjulene kan dreies forbi beste grep, hvor mye gass og brems slippes i sving, og antispinn.
  * ABS er ikke med her. vil ha heller for lite enn for mye. Velges i Options (Driving help). Av fra start, likt på PC-en og på lenken (01.01.2027, før Low). Antispinn er minst som på Low, også når hjelpen er av */
@@ -2322,7 +2325,7 @@ function stepCar(c, inp, dt, surface) {
   else c.thr = clamp(c.thr + clamp(inp.thr - c.thr, -FEEL.DOWN * dt, (c.thr < .45 ? FEEL.UP : FEEL.UP2) * dt), 0, 1);
   c.pd = inp.analog ? c.pd + (inp.thr - c.pd) * Math.min(1, dt * 14) : 0; const trig = c.pd > TRIGGER.FROM && c.pd < TRIGGER.TO, curve = smooth(.25, .6, Math.abs(c.ay) / G); // avtrekkeren, se TRIGGER
   torqueSteer(c, inp, dt);
-  c.brk += (inp.brk * kb - c.brk) * Math.min(1, dt * 12);
+  c.brk += (inp.brk * kb - c.brk) * Math.min(1, dt * BITE.rate);
   if (E.turbo) { const to = trig ? smooth(.1, .6, c.thr) : c.thr > .2 ? 1 : 0; c.boost = (c.boost || 0) + (to - (c.boost || 0)) * Math.min(1, dt / E.turbo.lag / (to > (c.boost || 0) ? 1 : 1.7)); } const grab = E.turbo ? Math.max(1, E.turbo.grab) : E.power;
   const hill = inp.hill || FLAT, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), jolt = hill.bump || inp.bump || EVEN, mu0 = [], drag = []; let tb = E.tyre ? 0 : 1; // tb: bremsene tar så hardt som dekkene tåler (tyres.js)
   for (let i = 0; i < 4; i++) {
@@ -2338,6 +2341,7 @@ function stepCar(c, inp, dt, surface) {
   if (AID.steer) steerCar(c, inp, dt, muF, hill); else c.steer += clamp(want - c.steer, -(inp.steer ? 2.6 : 4) * dt, (inp.steer ? 2.6 : 4) * dt);
   // turnK: hvor mye man svinger på bremsen (0 til 1), fastK: hvor fort det går
   const turnK = smooth(.1, .5, Math.abs(c.sIn)) * smooth(6, 14, v), fastK = smooth(42, 54, v), absF = PHY[35] ? ABS.front + (ABS.turn + (ABS.fast - ABS.turn) * fastK - ABS.front) * turnK : ABS.front, easeR = PHY[36] ? ABS.loose * turnK * (1 - fastK) * smooth(.15, .6, c.brk) : 0;
+  const bite = c.burn || inp.hand ? 0 : BITE.grip * c.brk * (1 - turnK);
   const Q = E.susp, ratio = c.gear > 0 ? E.gears[c.gear - 1] * E.final : c.gear < 0 ? -E.rev * E.final : 0, open = inp.clutch || c.shT > 0 || !ratio;
   const cd = Math.cos(c.steer), sd = Math.sin(c.steer);
 
@@ -2379,7 +2383,7 @@ function stepCar(c, inp, dt, surface) {
       const den = Math.max(Math.abs(lx), 4), kap = (c.w[i] * E.R - lx) / den, tan = ly / den;
       const lo = c.loose[i], sx = kap / (SX * (1 + GRAVEL.x * lo)), sy = tan / ((front ? SY : E.syR) * (1 + GRAVEL.y * lo)), s = Math.hypot(sx, sy);
       const mu = mu0[i] * hot[i] * (front ? 1 : E.gripR - GRAVEL.rear * lo - (PHY[34] ? FEEL.REAR : E.liftR) * clamp(-c.sax / (PHY[34] ? FEEL.LIFT : 4), 0, 1) - toss - easeR) * clamp(1.08 - 0.08 * Fz / 2800, 0.7, 1.1), F = s > 1e-6 ? mu * Fz * tyreCurve(s, front ? 1.45 + (GRAVEL.C - 1.45) * lo : E.slowR + (GRAVEL.Cr - E.slowR) * lo) / s : 0;
-      const fx = F * sx, fy = -F * sy;
+      const fx = F * sx * (sx * lx < 0 && HARD(c.surf[i]) ? 1 + bite * (1 - lo) : 1), fy = -F * sy;
       c.slip[i] = s; c.kap[i] = kap; const gl = Math.hypot(c.w[i] * E.R - lx, ly); slid[i] += gl / n; work[i] += Math.hypot(fx, fy) * gl / n;
       const gx = front ? fx * cd - fy * sd : fx, gy = front ? fx * sd + fy * cd : fy;
       Fx += gx; Fy += gy; Mz += px * gy - py * gx;
@@ -2766,7 +2770,8 @@ void main(){
   // Brakkeriggen, camp.js
   if(vW.x>uCa.x&&vW.x<uCa.z&&vW.z>uCa.y&&vW.z<uCa.w&&vW.y>0.655&&vW.y<3.03){ ins=true; sh*=smoothstep(0.05,0.16,min(min(vW.x-uCa.x,uCa.z-vW.x),min(vW.z-uCa.y,uCa.w-vW.z))); float li=0.0; for(int i=0;i<2;i++){ vec3 d=uCl[i]-vW; float r2=dot(d,d); li+=max(dot(N,d)/sqrt(r2),0.0)/(r2+2.5); } amb=vec3(1.0,0.95,0.86)*(0.32+li*2.1); }
   // Lyskasterne på bil og traktor
-  for(int i=0;i<4;i++) if(uHo[i]>0.5){ vec3 d=vW-uHp[i]; float r=length(d); d/=r; float hi=uHo[i]-1.0, cut=mix(1.0, mix(0.28+0.72*smoothstep(0.08,-0.015,d.y-uHd[i].y-0.02), 1.0, hi), uNt), a=dot(d,uHd[i]); amb+=vec3(1.0,0.94,0.78)*mix(0.75,3.3,uNt)*(1.0+0.4*hi)*(0.75*smoothstep(0.955,0.997,a)+0.25*smoothstep(0.80,0.97,a))*cut*(0.3+0.7*max(dot(N,-d),0.0))/(1.0+r*r*mix(0.0035,0.00035,uNt)*(1.0-0.72*hi))*smoothstep(0.2,0.8,r); }
+  bool kup=false; if(uIn>0.5){ vec3 q=(uCab*vec4(vW,1.0)).xyz; kup=q.x>-2.1&&q.x<1.0&&abs(q.z)<0.86&&q.y>0.2&&q.y<1.6; }
+  for(int i=0;i<4;i++) if(uHo[i]>0.5){ vec3 d=vW-uHp[i]; float r=length(d); d/=r; float hi=uHo[i]-1.0, cut=mix(1.0, mix(0.28+0.72*smoothstep(0.08,-0.015,d.y-uHd[i].y-0.02), 1.0, hi), uNt), a=dot(d,uHd[i]); amb+=vec3(1.0,0.94,0.78)*mix(0.75,3.3,uNt)*(1.0+0.4*hi)*(0.75*smoothstep(0.955,0.997,a)+0.25*smoothstep(0.80,0.97,a))*cut*(0.3+0.7*max(dot(N,-d),0.0))/(1.0+r*r*mix(0.0035,0.00035,uNt)*(1.0-0.72*hi))*smoothstep(0.2,0.8,r)*(i>1&&kup?0.10:1.0); }
   bool cab=false; if(uIn>0.5){ vec3 q=(uCab*vec4(vW,1.0)).xyz; cab=q.x>-2.1&&q.x<1.0&&abs(q.z)<0.86&&q.y>0.2&&q.y<1.6; } if(!ins) for(int i=0;i<12;i++) if(uPl[i].w>0.0&&!(cab&&uPl[i].w>1.0)){ vec3 d=uPl[i].xyz-vW; float r=length(d); if(r<uPl[i].w){ float k=1.0-r/uPl[i].w; if(uPl[i].w>1.0&&uPl[i].w<8.0) k*=smoothstep(0.50,1.0,r); amb+=uPc[i]*k*k*(0.18+0.82*max(dot(N,d/r),0.0)); } }
   vec3 L=amb+uSl*nl*sh, H=normalize(E+uSun), R=reflect(-E,N); vec3 col=c*L;
   float fr=pow(1.0-max(dot(N,E),0.0),4.0); vec3 rs=sky(vec3(R.x,abs(R.y),R.z),uSun); if(m==7||m==8||m==10) rs*=mix(0.45,1.0,smoothstep(-0.12,0.18,R.y));
@@ -8053,11 +8058,10 @@ const RING = {
     const len = this.len = A[R], N = this.N = Math.round(len / st), ds = this.ds = len / N, one = Math.round(len), M1 = [], T1 = []; let k = 0; for (let i = 0; i < one; i++) { const s = i * len / one; while (A[k + 1] < s) k++; const t = (s - A[k]) / (A[k + 1] - A[k] || 1), a = raw[k], b = raw[(k + 1) % R]; M1.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); T1.push(tag[k]); }
     const ker = (r, s) => { const w = []; let q = 0; for (let i = -r; i <= r; i++) { const v = Math.exp(-i * i / 2 / s / s); w.push(v); q += v; } return w.map(v => v / q); }, w5 = ker(16, 5.5), part = i => { let p = D.part[0]; for (const q of D.part) if (q[0] <= T1[(i + one) % one]) p = q; return p; };
     const wid = M1.map((_, i) => part(i)), w20 = ker(40, 16); this.P = []; this.W = []; this.Y = []; this.G = []; this.K = []; this.C = []; this.part = [];
-    const m = D.h.length, hs = 50; for (let i = 0; i < N; i++) {
-      const c = Math.round(i * one / N), p = [0, 0]; w5.forEach((v, j) => { const q = M1[(c + j - 16 + one) % one]; p[0] += q[0] * v; p[1] += q[1] * v; }); this.P.push([p[0] + this.off, p[1]]); let w = 0; w20.forEach((v, j) => w += v * wid[(c + j - 40 + one) % one][2]); this.W.push(w / 2); this.part.push(wid[c][1]);
-      // høyden: glatt kurve gjennom målingene. Stigning og krumning regnes av den samme kurven
-      const f = i * ds / len * m; let a = 0, b = 0, e = 0; for (let j = -7; j <= 7; j++) { const q = Math.floor(f) + j, x = (q - f) * len / m, v = Math.exp(-x * x / 2 / hs / hs); a += v; b += v * D.h[(q + m) % m] / 10; } this.Y.push(b / a);
+    const hs = 50; for (let i = 0; i < N; i++) {
+      const c = Math.round(i * one / N), p = [0, 0];  w5.forEach((v, j) => { const q = M1[(c + j - 16 + one) % one]; p[0] += q[0] * v; p[1] += q[1] * v; }); this.P.push([p[0] + this.off, p[1]]); let w = 0; w20.forEach((v, j) => w += v * wid[(c + j - 40 + one) % one][2]); this.W.push(w / 2); this.part.push(wid[c][1]);
     }
+    this.Y = this.heights(D.h, hs);
     const y0 = this.Y[0], P = this.P; this.Y = this.Y.map(y => y - y0); const Y = this.Y; for (let i = 0; i < N; i++) { const a = Y[(i + N - 1) % N], b = Y[(i + 1) % N]; this.G.push((b - a) / 2 / ds); this.K.push((a + b - 2 * Y[i]) / ds / ds); }
     this.T = P.map((p, i) => { const q = P[(i + 1) % N], o = P[(i + N - 1) % N], l = Math.hypot(q[0] - o[0], q[1] - o[1]); return [(q[0] - o[0]) / l, (q[1] - o[1]) / l]; });
     for (let i = 0; i < N; i++) { const a = this.T[(i + N - 2) % N], b = this.T[(i + 2) % N]; this.C.push(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) / 4 / ds); } // krumning, pluss = høyresving
@@ -8070,6 +8074,16 @@ const RING = {
     // bommen står der den står på kartet (OpenStreetMap). Startstreken ligger 280 m etter den
     this.gate = this.at(408 + this.off, 1004).i; this.line = this.gate + 70; this.first = this.gate - 2; this.start = this.spot(this.first, 14.75);
     for (let i = this.gate - 11; i <= this.gate + 25; i++) this.rail[i][1] = Math.max(this.W[i] + 2.6, this.lane(i)[1] + 1.2); this.bends(); ROAD.build(this); return this;
+  },
+  /* Høyden: glatt kurve gjennom målingene, hs = hvor mye den glattes (m). Stigning og krumning regnes av den samme kurven.
+   * Der en topp eller bunn er krappere enn ROUND, glattes den mer, litt om gangen. Målingene har med trær, og ga en altfor spiss topp før Schwedenkreuz (01.01.2027).
+   * zones: fra og til meter fra starten av kartdataene, og minste radius der. Tallene er (anslag). Flugplatz har 678 m og er ikke rørt */
+  ROUND: { top: 600, dip: 560, max: 110, zones: [[2482, 2732, 850], [3082, 3282, 1700]] },
+  heights(H, hs) {
+    const N = this.N, ds = this.ds, M = H.length, d = this.len / M, E = this.ROUND, w = 80, m = i => (i + N) % N, S = new Float64Array(N).fill(hs), lim = S.map((_, i) => { const z = E.zones.find(q => i * ds > q[0] && i * ds < q[1]); return z ? z[2] : E.top; });
+    const one = i => { const f = i * ds / d, s = S[i], r = Math.ceil(s * 3.5 / 25); let a = 0, b = 0; for (let j = -r; j <= r; j++) { const q = Math.floor(f) + j, x = (q - f) * d, v = Math.exp(-x * x / 2 / s / s); a += v; b += v * H[(q % M + M) % M] / 10; } return b / a; }, Y = S.map((_, i) => one(i));
+    for (let n = 0; n < 60; n++) { const g = new Float64Array(N); let any = 0; for (let i = 0; i < N; i++) { const k = (Y[m(i - 1)] + Y[m(i + 1)] - 2 * Y[i]) / ds / ds; if (k < -1 / lim[i] || k > 1 / E.dip) { any = 1; for (let j = -w; j <= w; j++) { const q = m(i + j); g[q] = Math.max(g[q], 1 + Math.cos(j / w * Math.PI)); } } } if (!any) break; for (let i = 0; i < N; i++) if (g[i]) { S[i] = Math.min(E.max, S[i] + g[i]); Y[i] = one(i); } }
+    return Array.from(Y);
   },
   side(i, o) { i = (i + this.N) % this.N; const p = this.P[i], t = this.T[i]; return [p[0] - t[1] * o, p[1] + t[0] * o]; },
   away(x, z) { let b = 60; const X = Math.floor(x / 25), Z = Math.floor(z / 25); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const k of this.grid[(X + i) + ',' + (Z + j)] || []) { const d = Math.hypot(this.P[k][0] - x, this.P[k][1] - z); if (d < b) b = d; } return b; },
@@ -8793,13 +8807,14 @@ RIMS.load(); for (const k in RIMS.list) Pics.spec['rim_' + k] = () => ({ geo: [{
  * Mål i meter i hjulets egne mål: z = 0 er midt i hjulet og +z er utsiden. Alt må holde seg innenfor radius 0,192 og z = 0,018, ellers treffer det en 16-tommers felg.
  * nm = bremsemoment (Nm) på ett forhjul og ett bakhjul til sammen når pedalen er helt inne. front = hvor mye av det som er foran.
  * heat = hvor mye varme skivene tåler mot de originale, fade = hvor mange grader varmere de tåler før de blir svakere (chassis.js). Tall og kilder: physics/bremser.md.
- * Originale: 100-0 på 37,6 m, det samme som en Integra Type R DC2 i en ekte test. Det var 39,4 m før (nm 1860), for svakt til å bruke alt grepet i dekkene.
+ * Originale: 100-0 på 37,6 m med nm 2010, det samme som en Integra Type R DC2 i en ekte test. Det var 39,4 m før (nm 1860), for svakt til å bruke alt grepet i dekkene.
+ * 50 % mer kraft på begge settene (01.01.2027, før 2010 og 2500). Dekkene får også bedre tak når man bremser rett fram, se BITE i phys.js, ellers hadde full brems vært som før. heat er løftet 6 %, for skivene foran får 5-8 % mer varme per stopp.
  * Settet bremser bare litt kortere første gang, for da er det dekkene som bestemmer. Det tar hardere med en gang, og tåler varmen. Prisene er TESTTALL. */
 const BRAKES = {
   own: {}, on: 'std', meshes: {},
   list: {
-    std: { t: 'Original brakes', price: 2600, nm: 2010, front: .7, heat: 1, fade: 0, d: 'Plain discs and small grey calipers, front and rear. The car came with these.' },
-    red: { t: 'Big brake kit, red', price: 12500, nm: 2500, front: .74, heat: 1.5, fade: 110, big: 1, c: '#b3121a', bolt: '#7d0c12', mat: MAT.paint, d: 'Large slotted discs with multi-piston calipers, front and rear. Bites harder, and stays strong when it gets hot.' }
+    std: { t: 'Original brakes', price: 2600, nm: 3015, front: .7, heat: 1.06, fade: 0, d: 'Plain discs and small grey calipers, front and rear. The car came with these.' },
+    red: { t: 'Big brake kit, red', price: 12500, nm: 3750, front: .74, heat: 1.6, fade: 110, big: 1, c: '#b3121a', bolt: '#7d0c12', mat: MAT.paint, d: 'Large slotted discs with multi-piston calipers, front and rear. Bites harder, and stays strong when it gets hot.' }
   },
   Z: { big: -.040, std: -.024 }, // hvor midten av skiva står
 
@@ -17449,15 +17464,16 @@ const goRace = () => { play(); RACE.start(); }, raceCard = { t: 'Race the red Ho
 const uiDo = UI.do; UI.do = function (a) { return a === 'reset' && this.top.d.race ? goRace() : uiDo.call(this, a); };
 const ringCard = { t: 'Drive Nürburgring', pic: 'ring', d: 'Honda Civic Type R EK9 on the whole Nordschleife, 20.7 km. Esc opens the menu, where you can tune the car and change the physics.', act: () => play() };
 const toStart = { t: 'Back to the start', pic: 'ring', d: 'Puts the car on the start straight and starts the lap time again.', act() { RACE.on = false; BLOW.fix(); RING.reset(); TRACK.place(RING.start); marks.last = null; mode = 'car'; eng.on = true; play(); } };
-const nightCard = { t: 'Time of day', pic: 'time', get badge() { return (NIGHT.on ? 'Night ' : 'Day ') + clockText(); }, bc: 'ok', d: 'Change between day and night.', act: toggleNight };
-/* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, klokka i Options */
+// Alltid dag: klokka står på 15, også for den som hadde kveld lagret fra før
+CLOCK.rate = 0; setClock(15);
+/* Seks kort: kjøre, endre bilen, innstillinger. Motorvalget ligger i Tuning, det andre i Options */
 RINGTUNING.RIMPICK = false; PHYTEST.start();
 const tuningCard = open('Tuning', 'car', 'ringTuning', 'Choose engine, suspension, brakes and tyres. Everything is free here.'), physicsCard = open('Physics test', 'pt_34', 'physicsTest', 'Turn the driving physics on and off. Everything is on from the start, and that is harder.'), common = () => [tuningCard, physicsCard, open('Options', 'cog', 'options'), open('Controls', 'keys', 'controls')];
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 19:02', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 1 Jan, 19:17', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
-  MENUS.options = () => { const d = o(), L = k => (d.tabs.find(q => q[0] === k) || [k, []])[1]; d.tabs = [['Options', [...L('Game').filter(q => q.t !== 'Credits'), nightCard, ...L('Driving').filter(q => !/^(Driving help|Weather)$/.test(q.t)), ...L('Game').filter(q => q.t === 'Credits')]]]; return d; };
+  MENUS.options = () => { const d = o(), L = k => (d.tabs.find(q => q[0] === k) || [k, []])[1]; d.tabs = [['Options', [...L('Game').filter(q => q.t !== 'Credits'), ...L('Driving').filter(q => !/^(Driving help|Weather)$/.test(q.t)), ...L('Game').filter(q => q.t === 'Credits')]]]; return d; };
   MENUS.controls = () => { const d = c(), L = { H: 'Put the car back on the road', R: 'Start the race against the red Honda again', Back: 'Put the car back on the road', 'D-pad right': 'Hold: start the race again' };
     d.keys = d.keys.filter(([h]) => /^(In the car|Controller)$/.test(h)).map(([h, l]) => [h, l.map(([k, n]) => [k, L[k] || n.replace(/ (On foot|In the tractor|At the timber crane):.*$/, '').replace('Steer, or walk', 'Steer')]).filter(([k, n]) => !/project car|tractor|crane|phone|falken|forks|D-pad at/i.test(k + n))]); return d; }; }
 function bootTest() {
@@ -17485,7 +17501,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798826570606', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798827427468', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
@@ -17499,7 +17515,7 @@ if (/\.github\.io$|^127\.0\.0\.1$/.test(location.hostname)) { setInterval(() => 
  * Legges etter test.js av build.mjs. Ingen lobby: alle som åpner lenken med samme kode (#with=...), er i samme spill.
  * Den første blir vert, de andre kobler seg rett til den. Går verten ut, tar en annen over, så den samme lenken virker alltid.
  * Nettleserne snakker direkte med hverandre (WebRTC). PeerJS sin gratis tjener brukes bare til å finne hverandre.
- * Bare tall sendes: sted, fart, ratt og bremselys. Bilene krasjer ikke i hverandre. */
+ * Bare tall sendes: sted, fart, ratt, bremselys, turtall, dekkrøyk og støt. */
 const TOG = {
   KEY: 'prosjektturbo-together', MAX: 4, code: '', jump: false, peer: null, host: false, up: null, links: new Map(), cars: new Map(), me: Math.random().toString(36).slice(2, 10), off: 0, rtt: 1e9, at: 0, sent: 0, turn: 0, state: '', vp: null,
   now() { return performance.now() + this.off; }, // vertens klokke
@@ -17508,7 +17524,7 @@ const TOG = {
   make() { const a = crypto.getRandomValues(new Uint8Array(10)); return [...a].map(v => 'abcdefghjkmnpqrstuvwxyz23456789'[v % 31]).join(''); },
   open(code, jump) { this.stop(); this.code = code; this.jump = !!jump; try { localStorage.setItem(this.KEY, code); } catch (e) { } this.join(); },
   leave() { this.stop(); this.code = ''; try { localStorage.removeItem(this.KEY); } catch (e) { } if (location.hash) history.replaceState(null, '', location.pathname + location.search); },
-  stop() { this.turn++; clearTimeout(this.timer); if (this.peer) this.peer.destroy(); this.peer = this.up = null; this.host = false; this.links.clear(); this.cars.clear(); this.state = ''; },
+  stop() { this.turn++; clearTimeout(this.timer); if (this.peer) this.peer.destroy(); this.peer = this.up = null; this.host = false; this.links.clear(); for (const c of this.cars.values()) this.hush(c); this.cars.clear(); this.state = ''; },
   again(ms) { const c = this.cars; this.cars = new Map(); this.stop(); this.cars = c; this.timer = setTimeout(() => this.join(), ms + Math.random() * 1500); }, // bilene blir stående til de er for gamle
   OPT: /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]peer=(\d+)/.test(location.search) ? { host: '127.0.0.1', port: +RegExp.$1, path: '/', secure: false, config: { iceServers: [] } } : {},
   /* Prøv å bli vert. Er plassen tatt, er vennen der allerede, og da kobler vi oss til */
@@ -17538,44 +17554,131 @@ const TOG = {
     if (d[0] === 'p' && this.host && num([d[1]])) return c.send(['q', d[1], performance.now()]);
     if (d[0] === 'q' && !this.host && num([d[1], d[2]])) { const t = performance.now(), r = t - d[1]; if (r < this.rtt + 2) { this.rtt = r; this.off = d[2] - (d[1] + t) / 2; } else this.rtt += 1; return; }
     if (d[0] === 'x' && !this.host) return this.drop(d[1]);
+    if (d[0] === 'e' && d.length === 12 && num(d.slice(2))) { const id = this.host ? this.links.get(c) : String(d[1]).slice(0, 10), q = this.cars.get(id); d[1] = id; if (q) this.more(q, d.slice(2)); if (this.host) this.say(d, c); return; }
+    if (d[0] === 'h' && d.length === 6 && num(d.slice(3))) { if (this.host) d[1] = this.links.get(c); if (d[2] === this.me) this.struck(d); else if (this.host) this.say(d, c); return; }
     if (d[0] !== 's' || d.length !== 12 || !num(d.slice(2))) return; const id = this.host ? this.links.get(c) : String(d[1]).slice(0, 10); if (id === this.me || this.cars.size >= this.MAX && !this.cars.has(id)) return; d[1] = id; this.got(id, d.slice(2)); if (this.host) this.say(d, c);
   },
-  drop(id) { if (this.cars.delete(id)) { toast('Your friend left.'); blip(300, .12, .04, 'triangle'); } },
+  drop(id) { const c = this.cars.get(id); if (c) this.hush(c); if (this.cars.delete(id)) { toast('Your friend left.'); blip(300, .12, .04, 'triangle'); } },
   /* ---------- Den andre bilen ---------- */
   got(id, [t, x, z, yaw, vx, vz, r, steer, v, f]) {
-    const a = performance.now(); let c = this.cars.get(id); if (c && t <= c.t && a - c.seen < 2000) return; const old = c && this.where(c), fresh = !c; if (!c) this.cars.set(id, c = { spin: 0, hint: -1, e: [0, 0, 0], n: this.cars.size });
-    Object.assign(c, { t, x, z, yaw, vx, vz, r, steer, v, f, seen: a }); this.state = 'on';
+    const a = performance.now(); let c = this.cars.get(id); if (c && t <= c.t && a - c.seen < 2000) return; const old = c && this.where(c), fresh = !c; if (!c) this.cars.set(id, c = { spin: 0, hint: -1, e: [0, 0, 0], n: this.cars.size, ev: [], ghost: true, acc: [0, 0, 0, 0], smoke: [0, 0, 0, 0], skid: [0, 0, 0, 0], soft: 0, li: 0, rpm: 0, thr: 0, tyre: [0, 0, 0, 0] });
+    Object.assign(c, { t, x, z, yaw, vx, vz, r, steer, v, f, seen: a }); c.ev = c.ev.filter(q => t < q.t + 90); this.state = 'on';
     if (old) { const n = this.where(c, true), e = [old.x - n.x, old.z - n.z, Math.atan2(Math.sin(old.yaw - n.yaw), Math.cos(old.yaw - n.yaw))]; c.e = Math.hypot(e[0], e[1]) > 15 ? [0, 0, 0] : e; c.et = a; }
     if (fresh) { blip(880, .18, .05, 'triangle'); toast('Your friend is here.'); } if (this.jump && (this.host || this.rtt < 1e8)) { this.jump = false; this.go(); }
   },
   /* Hvor bilen er akkurat nå: siste melding pluss farten siden da. Da er forsinkelsen nesten borte. Feilen jevnes ut, så bilen ikke hopper */
   where(c, raw) {
     const T = clamp((this.now() - c.t) / 1000, 0, .4), w = clamp(c.r, -3, 3) * T, C = Math.cos(w / 2), S = Math.sin(w / 2), k = raw ? 0 : Math.exp(-(performance.now() - (c.et || 0)) / 120);
-    return { x: c.x + (c.vx * C - c.vz * S) * T + c.e[0] * k, z: c.z + (c.vx * S + c.vz * C) * T + c.e[1] * k, yaw: c.yaw + w + c.e[2] * k };
+    const o = { x: c.x + (c.vx * C - c.vz * S) * T + c.e[0] * k, z: c.z + (c.vx * S + c.vz * C) * T + c.e[1] * k, yaw: c.yaw + w + c.e[2] * k, vx: c.vx, vz: c.vz, r: c.r };
+    for (const q of c.ev) { const t = clamp((this.now() - q.t) / 1000, 0, .4); o.x += q.x * t; o.z += q.z * t; o.yaw += q.r * t; o.vx += q.x; o.vz += q.z; o.r += q.r; } return o; // støt vi har gitt den, og som den ikke har rukket å svare på
   },
+  /* ---------- Kollisjon ----------
+   * Hver nettleser regner ut støtet på sin egen bil, med to like tunge biler, så begge får halvparten. Den andre bilen flyttes her med en gang, til den selv svarer.
+   * Merker bare den ene støtet, sender den det til den andre ('h'), så begge alltid kjenner det samme.
+   * ghost: bilen kan ikke treffes. Gjelder når den nettopp kom, står i menyen, har falt ut, eller havnet oppi din (Go to your friend) */
+  BOX: [2.05, .83, -.288], BOUNCE: .12, SLIDE: .25, SPIN: .6, hitAt: -1e4,
+  /* To bokser sett ovenfra. Gir retningen fra b mot a, hvor dypt de er i hverandre, og hvor de møtes. null = ikke kontakt */
+  touch(a, b) {
+    const [L, W, O] = this.BOX, mk = q => { const C = Math.cos(q.yaw), S = Math.sin(q.yaw), x = q.x + C * O, z = q.z + S * O; return { x, z, C, S, p: [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => [x + C * L * i - S * W * j, z + S * L * i + C * W * j]) }; }, A = mk(a), B = mk(b), dx = A.x - B.x, dz = A.z - B.z; if (dx * dx + dz * dz > 20) return null; let pen = 9, n = null;
+    for (const q of [A, B]) for (const [x, z] of [[q.C, q.S], [-q.S, q.C]]) { const R = Q => L * Math.abs(x * Q.C + z * Q.S) + W * Math.abs(-x * Q.S + z * Q.C), d = dx * x + dz * z, o = R(A) + R(B) - Math.abs(d); if (o <= 0) return null; if (o < pen) { pen = o; const g = d < 0 ? -1 : 1; n = [x * g, z * g]; } }
+    const P = []; for (const [q, o] of [[A, B], [B, A]]) for (const [x, z] of q.p) { const i = x - o.x, j = z - o.z; if (Math.abs(i * o.C + j * o.S) <= L + .02 && Math.abs(j * o.C - i * o.S) <= W + .02) P.push([x, z]); }
+    const m = P.length ? [0, 1].map(k => P.reduce((u, q) => u + q[k], 0) / P.length) : [(A.x + B.x) / 2, (A.z + B.z) / 2]; return { n, pen, p: m };
+  },
+  world: c => { const C = Math.cos(c.yaw), S = Math.sin(c.yaw); return { x: c.x, z: c.z, yaw: c.yaw, vx: c.vx * C - c.vy * S, vz: c.vx * S + c.vy * C, r: c.r }; },
+  /* Gir din bil et støt: endring i fart (verden) og i hvor fort den dreier */
+  kick(x, z, r) { const C = Math.cos(car.yaw), S = Math.sin(car.yaw), f = C * x + S * z; car.vx += f; car.vy += C * z - S * x; car.r = clamp(car.r + r, -6, 6); for (let i = 0; i < 4; i++) car.w[i] += f / EK9.R; },
+  bang(v, nx, nz, p) { // v = farten bilen din mistet. Under 3 m/s blir det aldri bulker (DMG.MIN)
+    const C = Math.cos(car.yaw), S = Math.sin(car.yaw), lx = C * nx + S * nz, lz = C * nz - S * nx, side = Math.abs(lz) > Math.abs(lx), i = p[0] - car.x, j = p[1] - car.z, at = side ? clamp(C * i + S * j, -1.9, 1.7) : clamp(C * j - S * i, -.8, .8);
+    BELT.hit(nx, nz, v); DMG.hit(0, nx, nz, v, [at, .55]); if (hitT <= 0 && v > .5) { hitT = .35; audio(); if (crash) crash.hit(Math.max(2.1, v * 1.6)); }
+  },
+  crashes(dt) {
+    if (!onRing() || mode !== 'car' || FLY.on || PCAR.sit) return;
+    for (const [id, c] of this.cars) {
+      const b = this.where(c), a = this.world(car), old = performance.now() - c.seen > 700 || c.f & 4, h = this.touch(a, b); if (!h) { if (!old) c.ghost = false; continue; } if (old || h.pen > 1.2) c.ghost = true; if (c.ghost) continue;
+      const [nx, nz] = h.n, ax = h.p[0] - a.x, az = h.p[1] - a.z, bx = h.p[0] - b.x, bz = h.p[1] - b.z, ux = a.vx - a.r * az - b.vx + b.r * bz, uz = a.vz + a.r * ax - b.vz - b.r * bx, vn = ux * nx + uz * nz;
+      const push = Math.min(h.pen * .5, .01 + 2.5 * dt); if (h.pen > .02) { car.x += nx * push; car.z += nz * push; } if (vn >= 0) continue;
+      const m = EK9.m, I = EK9.Iz / this.SPIN, ia = (ax * nz - az * nx) ** 2 / I, ib = (bx * nz - bz * nx) ** 2 / I, j = -(1 + (vn < -1.5 ? this.BOUNCE : 0)) * vn / (2 / m + ia + ib), tx = ux - vn * nx, tz = uz - vn * nz, tl = Math.hypot(tx, tz), f = tl > .05 ? Math.min(this.SLIDE * j, tl / (2 / m + 1 / I)) / tl : 0, Jx = nx * j - tx * f, Jz = nz * j - tz * f;
+      const dr = (ax * Jz - az * Jx) / I, br = -(bx * Jz - bz * Jx) / I; this.kick(Jx / m, Jz / m, dr); const t = this.now(), q = c.ev[c.ev.length - 1]; if (q && t - q.t < 25) { q.x -= Jx / m; q.z -= Jz / m; q.r += br; } else c.ev.push({ t, x: -Jx / m, z: -Jz / m, r: br });
+      if (tl > 1.5) { rub = tl; rubT = .12; } const v = Math.hypot(Jx, Jz) / m; if (v < .25) continue; if (v > .6) { const R = k => Math.round(k * 1000) / 1000; this.say(['h', this.me, id, R(-Jx / m), R(-Jz / m), R(br)]); } this.hitAt = performance.now(); this.bang(v, nx, nz, h.p);
+    }
+  },
+  struck([, id, , x, z, r]) { // den andre merket et støt som ikke syntes her
+    const c = this.cars.get(id), a = performance.now(), v = Math.hypot(x, z); if (!c || c.ghost || !playing || mode !== 'car' || a - this.hitAt < 400 || v > 40) return; const w = this.where(c); if (Math.hypot(w.x - car.x, w.z - car.z) > 8) return; this.hitAt = a; this.kick(x, z, clamp(r, -4, 4)); this.bang(v, x / (v || 1), z / (v || 1), [(w.x + car.x) / 2, (w.z + car.z) / 2]);
+  },
+  /* ---------- Røyk, dekkspor og lyd ----------
+   * Sendes ved siden av stedet: turtall, gass, og hvor mye hvert dekk ryker (0 til 9), lager spor og om det går på jord */
+  more(c, [rpm, thr, sm, sk, soft, li, ...ty]) { const dig = n => [1e3, 100, 10, 1].map(k => Math.floor(clamp(n, 0, 9999) / k) % 10 / 9); Object.assign(c, { rpm: clamp(rpm, 0, 11000), thr: clamp(thr, 0, 1), smoke: dig(sm), skid: dig(sk), soft: soft & 15, li: li & 127, tyre: ty.map(v => clamp(v, 0, 60)) }); },
+  extra() {
+    const R = (v, n = 100) => Math.round(v * n) / n, pack = f => [0, 1, 2, 3].reduce((n, i) => n * 10 + Math.round(clamp(f(i), 0, 1) * 9), 0), on = eng.on && playing, q = playing ? tyreLevels(car) : [0, 0, 0, 0], v = Math.hypot(car.vx, car.vy);
+    this.say(['e', this.me, on ? Math.round(carRpm(car)) : 0, on ? R(car.shT <= 0 ? car.thr : 0) : 0, playing ? pack(i => HARD(car.surf[i]) ? car.smoke[i] : clamp((v - 3) / 30, 0, .7)) : 0, playing ? pack(i => HARD(car.surf[i]) ? clamp((car.slip[i] - 1.1) * .4, 0, .6) * Math.min(1, car.Fz[i] / 1500) : .28) : 0, [0, 1, 2, 3].reduce((n, i) => n | (HARD(car.surf[i]) ? 0 : 1 << i), 0), this.lamps(), ...q.slice(0, 4).map(k => R(k || 0))]);
+  },
+  /* Lysene: de to første er 0 av, 1 park, 2 nærlys, 3 fjernlys. Så fire for lykter som er knust (foran venstre og høyre, bak venstre og høyre), og varselblink */
+  lamps() { const C = EL.car; return C.beam | ['lightL', 'lightR', 'tailL', 'tailR'].reduce((n, k, i) => n | (DMG.on && DMG.gone(k) ? 4 << i : 0), 0) | (C.h && blinkOn() ? 64 : 0); },
+  lit(c, put, own, L) {
+    const b = c.li & 3, ok = i => !(c.li & 4 << i), go = (k, i, m) => { if (ok(i) && m) put(k, m, own); }, G = put.items;
+    for (const i of [0, 1]) { if (b > 1) go(G, i, L.lamp.carLit[i]); if (b > 2) go(G, i, L.lamp.carHigh[i]); if (b) { go(G, i, L.lamp.carPos[i]); go(G, i + 2, L.lamp.carPos[i + 2]); } if (c.li & 64) { go(G, i, L.lamp.carHaz[i]); go(G, i + 2, L.lamp.carHaz[i + 2]); } if (c.f & 1) go(G, i + 2, L.lamp.brakes[i + 2]); if (c.f & 2) go(G, i + 2, L.lamp.reverse[i + 2]); }
+    if (c.f & 1 && L.lamp.brakes[4]) put(G, L.lamp.brakes[4], own);
+    /* Skinn rundt lyktene, så de synes om dagen og på lang avstand også */
+    const k = 1 + Math.min(4, Math.hypot(c.w.x - car.x, c.w.z - car.z) / 45), on = (m, col, z, e) => { if (m) put(put.glass, col, M4.chain(own, M4.move(m.c[0] + e * .12, m.c[1], m.c[2]), M4.scale(1, z * k, z * k))); };
+    for (const i of [0, 1]) { if (b > 1 && ok(i)) on(L.lamp.carLit[i], L.flare[0], b > 2 ? .36 : .25, 1); if (c.f & 1 && ok(i + 2)) on(L.lamp.brakes[i + 2], L.flare[1], .17, -1); }
+  },
+  /* Lyset på veien. Traktorens to lyskastere er aldri med på banen, så den nærmeste vennen låner dem. Da koster det ingenting ekstra å tegne */
+  beams(h) {
+    if (!onRing()) return h; let n = null, b = 180; for (const c of this.cars.values()) { if (!c.own || (c.li & 3) < 2) continue; const d = Math.hypot(c.w.x - car.x, c.w.z - car.z); if (d < b) { b = d; n = c; } } if (!n) return h; const hi = (n.li & 3) > 2;
+    [-1, 1].forEach((s, i) => { const p = M4.pt(n.own, [2.0, .60, s * .60]), d = V.norm(M4.dir(n.own, [1, hi ? -.012 : -.035, s * .03])); for (let k = 0; k < 3; k++) { h.p[6 + i * 3 + k] = p[k]; h.d[6 + i * 3 + k] = d[k]; } h.o[2 + i] = n.li & 4 << i ? 0 : (n.li & 3) - 1; }); return h;
+  },
+  glows() { // det røde skjæret fra baklysene
+    if (!onRing()) return; for (const c of this.cars.values()) { if (!c.own || Math.hypot(c.w.x - car.x, c.w.z - car.z) > 120 || (c.li & 48) === 48 || !(c.f & 1 || c.li & 3)) continue; let i = 0; while (i < 11 && NIGHT.p[i * 4 + 3] > 0) i++; NIGHT.p.set([...M4.pt(c.own, [-2.45, 1.05, 0]), c.f & 1 ? 5 : 3.6], i * 4); NIGHT.c.set(c.f & 1 ? [1.7, .08, .04] : [.7, .04, .03], i * 3); }
+  },
+  SMOKE: .55, // 1 = like mye røyk som fra din egen bil
+  dust(c, w, dt) {
+    const C = Math.cos(w.yaw), S = Math.sin(w.yaw), R = () => Math.random() - .5, now = [0, 1, 2, 3].map(i => { const [a, b] = wheelPos(i); return [w.x + C * a - S * b, w.z + S * a + C * b]; });
+    for (let i = 0; i < 4; i++) { const q = c.smoke[i], soft = c.soft >> i & 1; c.acc[i] += q > .05 ? q * (soft ? 16 : 34) * this.SMOKE * dt : 0; while (c.acc[i] >= 1) { c.acc[i]--; FX.add(now[i][0] + R() * .2, .10 + Math.random() * .1, now[i][1] + R() * .2, w.vx * .3 + R() * .7, .55 * (.6 + Math.random() * .8), w.vz * .3 + R() * .7, .34 * (.8 + Math.random() * .5), soft ? .6 : .95, (soft ? .9 : 1.5 + q * 1.7) * (.75 + Math.random() * .5), (soft ? .25 : .10 + .30 * q) * .85, soft ? [.33, .29, .17] : [.80, .82, .85]); } }
+    const l = c.mark; if (!l || Math.hypot(now[0][0] - l[0][0], now[0][1] - l[0][1]) > 6) { c.mark = now; return; } if (Math.hypot(now[0][0] - l[0][0], now[0][1] - l[0][1]) < .3) return;
+    for (let i = 0; i < 4; i++) { const a = c.skid[i]; if (a < .06) continue; const d = V.norm([now[i][0] - l[i][0], 0, now[i][1] - l[i][1]]), nx = -d[2] * .095, nz = d[0] * .095, k = rgb(c.soft >> i & 1 ? '#4a3a26' : '#101112'), p = [[l[i][0] - nx, l[i][1] - nz], [l[i][0] + nx, l[i][1] + nz], [now[i][0] + nx, now[i][1] + nz], [now[i][0] - nx, now[i][1] - nz]]; for (const j of [0, 1, 2, 0, 2, 3]) marks.v.push(p[j][0], groundY(p[j][0], p[j][1]), p[j][1], 0, 1, 0, k[0], k[1], k[2], MAT.skid, a, 0); marks.dirty = true; }
+    c.mark = now;
+  },
+  /* Motoren og dekkene til vennen, hørt fra der du sitter: retning og avstand regnes i motorlyden. Inne i bilen er den dempet av ruter og dører */
+  LOUD: .5, INSIDE: .55, HEAR: 220,
+  sound(c, w) {
+    const e = EAR, d = e ? Math.hypot(w.x - e[0][0], w.z - e[0][2]) : 1e9; if (!AC || AC.state !== 'running' || d > this.HEAR + (c.snd ? 40 : 0)) return this.hush(c); const t = AC.currentTime;
+    if (!c.snd) { const g = AC.createGain(), f = AC.createBiquadFilter(), y = AC.createGain(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 2600; y.gain.value = 0; y.connect(f); f.connect(g).connect(BUS.engine); c.snd = { g, f, y, e: EngineSound.create(AC, EngineSound.profiles.ek9_b16b, f), t: TyreSound.create(AC, y) }; }
+    const q = c.snd, i = mode === 'car' && !VIEW.third, C = Math.cos(w.yaw), S = Math.sin(w.yaw), dx = e[0][0] - w.x, dz = e[0][2] - w.z, far = clamp((this.HEAR - d) / 60, 0, 1); q.g.gain.setTargetAtTime(playing ? this.LOUD * (i ? this.INSIDE : 1) * far : 0, t, .08); q.f.frequency.setTargetAtTime((i ? 2600 : 16000) / (1 + d / 90), t, .1); q.y.gain.setTargetAtTime(Math.min(1, 5 / (d + 2)) * .7, t, .08);
+    q.e.set({ rpm: c.rpm, throttle: c.thr, load: c.thr, cut: 0, speed: 0, scene: 'open', ear: { x: C * dx + S * dz, y: e[0][1] - (c.y || 0), z: C * dz - S * dx, yaw: Math.atan2(e[1][2] - e[0][2], e[1][0] - e[0][0]) - w.yaw } }); q.t.set(...c.tyre);
+  },
+  hush(c) { const q = c.snd; if (!q) return; c.snd = null; q.g.gain.setTargetAtTime(0, AC.currentTime, .05); q.t.set(0, 0, 0, 0); q.e.stop(); setTimeout(() => q.g.disconnect(), 600); },
+  tick(dt) {
+    this.crashes(dt); for (const c of this.cars.values()) { const w = this.where(c), h = RING.hint, pl = RING.pl; if (c.hint >= 0 && Math.hypot(w.x - car.x, w.z - car.z) < 250) { RING.hint = c.hint; this.dust(c, w, dt); RING.hint = h; RING.pl = pl; } }
+  },
+  listen() { for (const c of this.cars.values()) this.sound(c, this.where(c)); },
   /* Rett bak vennen, i samme felt */
   go() {
     const c = [...this.cars.values()][0]; if (!c) return; const w = this.where(c), h = RING.hint, q = RING.at(w.x, w.z), n = q.i - 3, W = RING.W[(n + RING.N) % RING.N] - 1.3, gate = Math.abs(q.i - RING.gate) < 12, p = RING.spot(n, gate ? q.o : clamp(q.o, -W, W)); RING.hint = h;
-    RACE.on = false; BLOW.fix(); RING.reset(); RING.hint = (n + RING.N) % RING.N; TRACK.place(p); marks.last = null; mode = 'car'; eng.on = true;
+    for (const q of this.cars.values()) q.ghost = true; RACE.on = false; BLOW.fix(); RING.reset(); RING.hint = (n + RING.N) % RING.N; TRACK.place(p); marks.last = null; mode = 'car'; eng.on = true;
   },
   tell(force) { const a = performance.now(); if (!this.links.size || !this.host && this.rtt > 1e8 || a - this.sent < (force ? 400 : 45)) return; this.sent = a; const go = playing && !force, C = Math.cos(car.yaw), S = Math.sin(car.yaw), R = (v, n = 1000) => Math.round(v * n) / n;
-    this.say(['s', this.me, R((force ? a : this.at) + this.off, 10), R(car.x), R(car.z), R(car.yaw, 1e4), go ? R(car.vx * C - car.vy * S) : 0, go ? R(car.vx * S + car.vy * C) : 0, go ? R(car.r) : 0, R(car.steer), go ? R(car.vx) : 0, (braking() ? 1 : 0) | (reversing() ? 2 : 0)]); },
+    this.say(['s', this.me, R((force ? a : this.at) + this.off, 10), R(car.x), R(car.z), R(car.yaw, 1e4), go ? R(car.vx * C - car.vy * S) : 0, go ? R(car.vx * S + car.vy * C) : 0, go ? R(car.r) : 0, R(car.steer), go ? R(car.vx) : 0, (braking() ? 1 : 0) | (reversing() ? 2 : 0) | (playing ? 0 : 4)]); this.extra(); },
   /* Samme bil som din, men blå, så man ser hvem som er hvem */
   TINT: [[.05, .25, .95], [.95, .55, .03], [.10, .65, .18]], looks: [],
   look(n) {
-    if (this.looks[n]) return this.looks[n]; const T = this.TINT[n], paint = s => { const v = Float32Array.from(s); for (let i = 0; i < v.length; i += 12) if (v[i + 9] === MAT.paint && Math.min(v[i + 6], v[i + 7], v[i + 8]) > .45) for (let k = 0; k < 3; k++) v[i + 6 + k] *= T[k]; return v; }, mk = v => { const m = Gfx.mesh(v); m.src = null; return m; }, id = M4.id(), o = { body: [], glass: [[M.glass, id]] };
+    if (this.looks[n]) return this.looks[n]; const O = DMG.org || {}, mine = {}; for (const k in O) { mine[k] = M[k]; M[k] = O[k]; } try { return this.looks[n] = this.build(n); } finally { Object.assign(M, mine); } // alltid en hel bil, også når din er bulkete
+  },
+  build(n) {
+    const T = this.TINT[n], paint = s => { const v = Float32Array.from(s); for (let i = 0; i < v.length; i += 12) if (v[i + 9] === MAT.paint && Math.min(v[i + 6], v[i + 7], v[i + 8]) > .45) for (let k = 0; k < 3; k++) v[i + 6 + k] *= T[k]; return v; }, mk = v => { const m = Gfx.mesh(v); m.src = null; return m; }, id = M4.id(), o = { body: [], glass: [[M.glass, id]] };
     const H = TRUNK.list.car, hb = invert(H.base()), add = ([b, g], f) => { o.body.push([mk(paint(b.mesh.src)), f(b.m)]); if (g) o.glass.push([g.mesh, f(g.m)]); }; o.body.push([mk(paint(M.body.src)), id]); for (const k in PCAR.PAN) add(PCAR.figs(id, k), m => m); add(TRUNK.figs(H), m => M4.mul(hb, m)); o.body.push([M.dashb, id]);
-    const g = RACE.glow(M.body.src, 1); for (let i = 0; i < g.length; i += 12) { g[i + 6] = T[0]; g[i + 7] = T[1]; g[i + 8] = T[2]; } o.holo = mk(g); return this.looks[n] = o;
+    const g = RACE.glow(M.body.src, 1); for (let i = 0; i < g.length; i += 12) { g[i + 6] = T[0]; g[i + 7] = T[1]; g[i + 8] = T[2]; } o.holo = mk(g);
+    o.flare = [[1, .95, .78, 1], [1, .08, .04, -1]].map(([r, g, b, e]) => { const v = [], p = (a, q) => v.push(0, Math.sin(a) * q, Math.cos(a) * q, e, 0, 0, r, g, b, MAT.holo, q ? 0 : .8, 1); for (let i = 0; i < 20; i++) { p(0, 0); p(i * .31416, 1); p(i * .31416 + .31416, 1); } return mk(v); });
+    o.lamp = {}; for (const k of ['carLit', 'carHigh', 'carPos', 'carHaz', 'brakes', 'reverse']) { const s = M[k].src, B = [[], [], [], [], []]; for (let i = 0; i < s.length; i += 36) { const z = s[i + 2], q = B[s[i] < 0 && Math.abs(z) < .15 ? 4 : (s[i] > 0 ? 0 : 2) + (z < 0 ? 0 : 1)]; for (let j = 0; j < 36; j++) q.push(s[i + j]); } o.lamp[k] = B.map(v => v.length ? mk(v) : null); } return o;
   },
   draw(items, eye, glass) {
     if (!onRing()) return; const a = performance.now(), dt = Math.min(.1, (a - (this.dr || a)) / 1000); this.dr = a;
     for (const [id, c] of this.cars) {
       if (a - c.seen > 9000) { this.drop(id); continue; } const w = c.w = this.where(c); c.spin = (c.spin + c.v / WHEELR * dt) % 6.28319;
       const h = RING.hint, pl = RING.pl; if (c.hint >= 0) RING.hint = c.hint; const P = RING.pose(w.x, w.z, w.yaw), q = RING.pl.q; c.hint = RING.hint; c.s = q.i + q.f; RING.hint = h; RING.pl = pl; c.y = P[13] + P[1] * w.x + P[9] * w.z; if (Math.hypot(w.x - eye[0], w.z - eye[2]) > 1400) continue;
-      const L = this.look(c.n % 3), B = M4.chain(P, M4.move(w.x, 0, w.z), M4.yaw(w.yaw)), own = M4.mul(B, M4.move(-.288, 0, 0)), C = Math.cos(car.yaw), S = Math.sin(car.yaw), dx = w.x - car.x, dz = w.z - car.z, k = c.in ? 1.1 : 1, put = (l, mesh, m) => l.push({ mesh, m, far: 1 });
-      c.in = !VIEW.third && Math.abs(dx * C + dz * S) < 4.3 * k && Math.abs(dz * C - dx * S) < 1.65 * k; if (c.in) { put(glass, L.holo, own); continue; }
-      for (const [m, r] of L.body) put(items, m, M4.mul(own, r)); for (const [m, r] of L.glass) put(glass, m, M4.mul(own, r)); if (c.f & 1) put(items, M.brakes, own); if (c.f & 2) put(items, M.reverse, own);
-      for (let i = 0; i < 4; i++) { const [x, z] = wheelPos(i), W = M4.chain(B, M4.move(x, WHEELR - CHAS.drop(i), z), M4.yaw(i < 2 ? c.steer : 0)); put(items, CHAS.wheel(i), M4.chain(W, M4.rz(-c.spin), RIMS.side(z))); BRAKES.draw((m, t) => put(items, m, t), W, i < 2, z, c.spin); }
+      const L = this.look(c.n % 3), B = M4.chain(P, M4.move(w.x, 0, w.z), M4.yaw(w.yaw)), own = c.own = M4.mul(B, M4.move(-.288, 0, 0)), C = Math.cos(car.yaw), S = Math.sin(car.yaw), dx = w.x - car.x, dz = w.z - car.z, k = c.in ? 1.1 : 1, put = (l, mesh, m) => l.push({ mesh, m, far: 1 });
+      c.in = c.ghost && !VIEW.third && Math.abs(dx * C + dz * S) < 4.3 * k && Math.abs(dz * C - dx * S) < 1.65 * k; if (c.in) { put(glass, L.holo, own); continue; }
+      for (const [m, r] of L.body) put(items, m, M4.mul(own, r)); for (const [m, r] of L.glass) put(glass, m, M4.mul(own, r)); put.items = items; put.glass = glass; this.lit(c, put, own, L);
+      for (let i = 0; i < 4; i++) { const [x, z] = wheelPos(i), W = M4.chain(B, M4.move(x, WHEELR, z), M4.yaw(i < 2 ? c.steer : 0)); put(items, M.wheel, M4.chain(W, M4.rz(-c.spin), RIMS.side(z))); BRAKES.draw((m, t) => put(items, m, t), W, i < 2, z, c.spin); }
     }
   },
   hud(g, W, H, q) {
@@ -17595,8 +17698,9 @@ const TOG = {
 };
 for (const n of ['start', 'pause']) { const m = MENUS[n]; MENUS[n] = () => { const d = m(); d.tabs[0][1].splice(2, 0, ...TOG.cards()); return d; }; }
 { const d = RACE.draw, h = RACE.hud, f = Gfx.frame, m = MINI.draw, u = update;
-  RACE.draw = function (...a) { d.apply(this, a); TOG.draw(...a); }; RACE.hud = function (...a) { h.apply(this, a); TOG.hud(...a); }; Gfx.frame = function (o) { if (!W.view) TOG.vp = o.vp; return f.apply(this, arguments); };
-  MINI.draw = function (G, x, y, q, v) { m.apply(this, arguments); TOG.map(G, x, y, q, v, this.zoom); }; update = function (dt) { u(dt); TOG.at = performance.now(); TOG.tell(); }; }
+  RACE.draw = function (...a) { d.apply(this, a); TOG.draw(...a); TOG.listen(); }; RACE.hud = function (...a) { h.apply(this, a); TOG.hud(...a); }; Gfx.frame = function (o) { if (!W.view) TOG.vp = o.vp; return f.apply(this, arguments); };
+  { const H = headlights, N = nightLights; headlights = function () { return TOG.beams(H()); }; nightLights = function (e) { N(e); TOG.glows(); }; }
+  MINI.draw = function (G, x, y, q, v) { m.apply(this, arguments); TOG.map(G, x, y, q, v, this.zoom); }; update = function (dt) { u(dt); TOG.tick(dt); TOG.at = performance.now(); TOG.tell(); }; }
 setInterval(() => { if (!playing || performance.now() - TOG.at > 400) TOG.tell(true); TOG.watch(); }, 500);
 addEventListener('hashchange', () => { const c = TOG.read(); if (c && c !== TOG.code) { TOG.open(c, true); if (!playing) play(); } });
 addEventListener('pagehide', () => { if (TOG.peer) TOG.peer.destroy(); });
