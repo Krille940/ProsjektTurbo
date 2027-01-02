@@ -8030,7 +8030,7 @@ for (const k in PD) for (const o of [0, 1, 2]) Pics.spec[`pt_${k}_${o}`] = () =>
 const MUSIC = {
   SOUND: {
     inn: { subPaa: 1, sub: 168, deling: 50, kasse: 75, trykk: 77, rist: 33, bass: 12, bassHz: 300, mellom: -6.5, mellomHz: 940, diskant: 1, diskantHz: 4900, styrke: 113, klar: 11000, kupe: 24, papp: 17, bredde: 50 },
-    ut: { subPaa: 1, sub: 26, deling: 58, kasse: 30, trykk: 4, rist: 3, bass: 3, bassHz: 140, mellom: 0, mellomHz: 500, diskant: 0, diskantHz: 3000, styrke: 1, klar: 740, kupe: 6, papp: 2, bredde: 1, avstand: 1.5 }
+    ut: { subPaa: 1, sub: 50, deling: 58, kasse: 30, trykk: 4, rist: 3, bass: 3, bassHz: 140, mellom: 0, mellomHz: 500, diskant: 0, diskantHz: 3000, styrke: 200, klar: 1500, /* mye høyere ute enn først (2.1.2027, før: sub 26, styrke 1, klar 740) */ kupe: 6, papp: 2, bredde: 1, avstand: 1.5 }
   },
   LIVE: [{ id: 'BLmfIrNV', url: 'https://centova57.instainternet.com/proxy/almond?mp=/stream', name: 'Almond 94.3 FM', sub: 'Ibadan, Nigeria' }, { id: 'uOf2Nnnt', url: 'https://cast3.my-control-panel.com/proxy/digidafm/stream', name: 'UBC West FM', sub: 'Kampala, Uganda' }, { id: 'wbN1KZZd', url: 'https://inoorofm-atunwadigital.streamguys1.com/inoorofm', name: 'Inooro FM', sub: 'Nairobi, Kenya' }, { id: 'I57hXqn1', url: 'https://radio10rwanda-atunwadigital.streamguys1.com/Radio10Rwanda', name: 'Radio 10 FM', sub: 'Kigali, Rwanda' }, { id: 'aU3ojj-b', url: 'https://s26.myradiostream.com:19546/;', name: 'Standard Radio TZ', sub: 'Singida, Tanzania' }],
   MINE: { id: 'mine', name: 'My songs', sub: 'From this computer', mine: true }, LIVELEVEL: .7, cid: null, state: '', wait: 0, off: 0,
@@ -8064,6 +8064,8 @@ const MUSIC = {
   },
   songs: [], i: 0, el: null, src: null, on: false, fx: null, url: null, ready: false, bad: '',
   LEVEL: 1.6, // styrke
+  /* Utenfor bilen, d meter unna: k = styrke, a = avstanden filteret bruker. air er for lyd som ikke kan filtreres */
+  road(d) { return { k: 1 / (1 + Math.pow(d / 25, 2)), a: Math.max(this.SOUND.ut.avstand, d * .6) }; }, air: d => .6 / (1 + Math.pow(d / 14, 2)),
   /* Kjeden: høyttaler -> kupé -> volum -> øret */
   chain() {
     if (this.fx || !audio()) return this.fx; const c = AC, inn = c.createGain(), out = c.createGain(), mk = (w, v) => { const g = c.createGain(), r = RadioSound.create(c, g); r.place(w); r.set(w, this.SOUND[w]); g.gain.value = v; inn.connect(r.input); g.connect(out); return { r, g }; };
@@ -8083,9 +8085,9 @@ const MUSIC = {
   /* Hvert bilde: styrke og demping etter hvor øret er. Sangen tar pause når spillet gjør det */
   frame() {
     if (this.on !== RADIO.on) { if (RADIO.on) this.start(); else { this.on = false; if (this.el && this.el.net) { this.stopSource(); clearTimeout(this.wait); this.state = ''; } } } if (!this.fx) return;
-    const tr = RADIO.at === 'tractor', inn = mode === (tr ? 'tractor' : 'car'), T = VEH.tractor, q = this.hush(), c = AC.currentTime, e = inn ? null : tr ? EAR ? { x: T.x - EAR[0][0], z: T.z - EAR[0][2] } : { x: 0, z: 0 } : earAtCar(), d = e ? Math.hypot(e.x, e.z) : 0, v = !this.on || TRACK.on && !inn ? 0 : this.LEVEL * RADIO.vol / (1 + Math.pow(d / 25, 2));
-    this.fx.out.gain.setTargetAtTime(v, c, .05); this.fx.car.g.gain.setTargetAtTime(e ? 0 : 1, c, .22); this.fx.road.g.gain.setTargetAtTime(e ? 1 : 0, c, .22); if (e && Math.abs(d - this.fx.d) > .25) { this.fx.d = d; this.fx.road.r.set('ut', { avstand: Math.max(this.SOUND.ut.avstand, d) }); }
-    if (this.el && this.el.net) { const e = this.el; if (q) { if (!e.paused) { e.pause(); this.off = performance.now(); } } else { if (e.air) e.volume = clamp(v / this.LEVEL * this.LIVELEVEL * (inn ? 1 : .05) * VOL.master * VOL.master, 0, 1); if (e.paused) { if (this.off && performance.now() - this.off > 5000) this.begin(); else e.play().catch(() => { }); this.off = 0; } } } // ekte radio hentes på nytt etter en pause, så den er direkte
+    const tr = RADIO.at === 'tractor', inn = mode === (tr ? 'tractor' : 'car'), T = VEH.tractor, q = this.hush(), c = AC.currentTime, e = inn ? null : tr ? EAR ? { x: T.x - EAR[0][0], z: T.z - EAR[0][2] } : { x: 0, z: 0 } : earAtCar(), d = e ? Math.hypot(e.x, e.z) : 0, v = !this.on || TRACK.on && tr && !inn ? 0 : this.LEVEL * RADIO.vol * this.road(d).k;
+    this.fx.out.gain.setTargetAtTime(v, c, .05); this.fx.car.g.gain.setTargetAtTime(e ? 0 : 1, c, .22); this.fx.road.g.gain.setTargetAtTime(e ? 1 : 0, c, .22); if (e && Math.abs(d - this.fx.d) > .25) { this.fx.d = d; this.fx.road.r.set('ut', { avstand: this.road(d).a }); }
+    if (this.el && this.el.net) { const e = this.el; if (q) { if (!e.paused) { e.pause(); this.off = performance.now(); } } else { if (e.air) e.volume = clamp(v / this.LEVEL * this.LIVELEVEL * (inn ? 1 : .5) * VOL.master * VOL.master, 0, 1); if (e.paused) { if (this.off && performance.now() - this.off > 5000) this.begin(); else e.play().catch(() => { }); this.off = 0; } } } // ekte radio hentes på nytt etter en pause, så den er direkte
     else if (this.el) { const go = this.on && !q; if (go && this.el.paused && !this.el.ended) this.el.play().catch(() => { }); else if (!go && !this.el.paused) this.el.pause(); }
     if (this.src) this.src.playbackRate.value = this.on && !q ? 1 : 0;
   },
@@ -19479,7 +19481,7 @@ addEventListener('pointerdown', e => { if (!e.button) GMIX.ms = true; }, true); 
   G.level = function () {
     const car = X.at === 'car', keep = this.on, o = X.real === null ? keep : X.real, r = this.ready, v0 = this.vol; if (X.gate) X.gate.gain.setTargetAtTime(car && o && this.spk ? X.norm : 0, AC.currentTime, .03); if (X.vol0 !== null) this.vol = X.vol0;
     try { if (!car) return lv.call(this); this.on = this.ready = false; lv.call(this); } finally { this.on = keep; this.ready = r; this.vol = v0; }
-    const e = mode === 'car' || mode === 'tractor' ? 0 : Math.hypot(EAR ? EAR[0][0] - car_().x : 0, EAR ? EAR[0][2] - car_().z : 0), a = this.spk ? 100 : Math.round(45 * RADIO.vol * (e ? .3 / (1 + (e / 8) ** 2) : 1) * Math.min(1, VOL.master * 1.6)); if (a !== this.sent && r) { this.sent = a; this.send('setVolume', a); }
+    const e = mode === 'car' || mode === 'tractor' ? 0 : Math.hypot(EAR ? EAR[0][0] - car_().x : 0, EAR ? EAR[0][2] - car_().z : 0), a = this.spk ? 100 : Math.round(45 * RADIO.vol * (e ? MUSIC.air(e) : 1) * Math.min(1, VOL.master * 1.6)); if (a !== this.sent && r) { this.sent = a; this.send('setVolume', a); }
   };
   const car_ = () => RADIO.at === 'tractor' ? VEH.tractor : car;
   G.tick = function () { const o = this.on; if (X.at === 'car') { this.on = false; X.real = o; } try { tk.call(this); } finally { if (X.real !== null) { this.on = o; X.real = null; } } };
@@ -21923,7 +21925,7 @@ const GEARPICK = { KEY: 'prosjektturbo-ring-gearbox',
 Pics.spec.gearbox_manual = () => ({ draw: x => { x.strokeStyle = '#c9d0d3'; x.lineWidth = 16; x.lineCap = 'round'; x.beginPath(); for (const X of [250, 360, 470]) { x.moveTo(X, 110); x.lineTo(X, X > 400 ? 200 : 290); } x.moveTo(250, 200); x.lineTo(470, 200); x.stroke(); x.fillStyle = '#fff'; x.font = '700 46px Bahnschrift, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; [[1, 250, 66], [2, 250, 336], [3, 360, 66], [4, 360, 336], [5, 470, 66]].forEach(q => x.fillText(...q)); } });
 Pics.spec.gearbox_sequential = () => ({ draw: x => { x.strokeStyle = '#c9d0d3'; x.lineWidth = 16; x.lineCap = 'round'; x.beginPath(); x.moveTo(360, 110); x.lineTo(360, 290); x.stroke(); x.fillStyle = '#d8433a'; x.beginPath(); x.arc(360, 200, 46, 0, 7); x.fill(); x.fillStyle = '#fff'; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(360, 200 + s * 138); x.lineTo(328, 200 + s * 100); x.lineTo(392, 200 + s * 100); x.fill(); } x.font = '700 60px Bahnschrift, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('+', 450, 290); x.fillText('\u2212', 450, 110); } });
 { const m = MENUS.ringTuning; MENUS.ringTuning = () => { const d = m(); d.tabs.splice(1, 0, ['Gearbox', GEARPICK.cards()]); return d; }; }
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 2 Jan, 03:41', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 2 Jan, 03:45', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
@@ -21955,7 +21957,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798857675958', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798857922722', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
@@ -22319,5 +22321,57 @@ addEventListener('hashchange', () => { const c = TOG.read(); if (c && c !== TOG.
 addEventListener('pagehide', () => { if (TOG.peer) TOG.peer.destroy(); });
 /* Med en kode i adressen går man rett i spillet til vennen, uten meny. Uten kode kjører man alene, og da kobles ingenting til */
 { const b = bootTest; bootTest = function () { b(); const c = TOG.read(); if (c) { TOG.open(c, true); play(); } }; }
+
+/* ================= MUSIKKEN FRA BILEN TIL DEN ANDRE =================
+ * Legges etter sammen.js av build.mjs. Spiller radioen i den ene bilen, hører den andre det samme fra bilen, som utenfor bilen ellers i spillet.
+ * Ingen lyd sendes mellom spillerne, bare hva som spilles: ['r', hvem, 0 av / 1 radiokanal / 2 SoundCloud, id, volum, hvor i sangen (ms), når (vertens klokke)].
+ * Den som hører på, henter kanalen eller sangen selv. Kanalen må stå i MUSIC.LIVE, og sangen er bare et tall. Egne sanger fra PC-en sendes aldri.
+ * SoundCloud kommer rett fra spilleren deres uten filter, så der er det bare styrken som følger avstanden. */
+const TOGMUS = {
+  HOST: GPC.HOST, SCVOL: 26, INSIDE: .6, HEAR: 160, at: 0, was: '', sc: null,
+  /* Hva min egen radio spiller akkurat nå */
+  mine() {
+    const c = MUSIC.ch(), v = Math.round(RADIO.vol * 100) / 100; if (!RADIO.on || !MUSIC.on || !c || c.mine) return [0, '', 0, 0, 0];
+    if (c.sc) { const s = this.sc, t = performance.now(); return GMIX.here && GPC.on && s && t - s.at < 3000 ? [2, String(s.id), v, Math.round(s.ms), Math.round(s.at + TOG.off)] : [0, '', 0, 0, 0]; }
+    return MUSIC.hush() || MUSIC.blocked ? [0, '', 0, 0, 0] : [1, c.id, v, 0, 0];
+  },
+  tell() { if (!TOG.links.size || !TOG.host && TOG.rtt > 1e8) return; const m = this.mine(), k = m.slice(0, 3).join(), a = performance.now(); if (k === this.was && a - this.at < 2000) return; this.was = k; this.at = a; TOG.say(['r', TOG.me, ...m]); },
+  hear(c, d) {
+    if (d.length !== 7 || !d.slice(4).every(v => typeof v === 'number' && isFinite(v))) return; const id = TOG.host ? TOG.links.get(c) : String(d[1]).slice(0, 10), q = TOG.cars.get(id); d[1] = id; d[3] = String(d[3]).slice(0, 15);
+    if (!(d[2] === 1 && MUSIC.LIVE.some(l => l.id === d[3]) || d[2] === 2 && /^\d{1,15}$/.test(d[3]))) { d[2] = 0; d[3] = ''; } if (q) q.play = { k: d[2], id: d[3], v: clamp(d[4], 0, 1), ms: Math.max(0, d[5]), t: d[6] }; if (TOG.host) TOG.say(d, c);
+  },
+  /* ---------- Hos den som hører på ---------- */
+  sound(c, w) {
+    const p = c.play, e = EAR, d = e ? Math.hypot(w.x - e[0][0], w.z - e[0][2]) : 1e9; if (!p || !p.k || !AC || AC.state !== 'running' || d > this.HEAR + (c.mus ? 30 : 0)) return this.stop(c);
+    if (c.mus && c.mus.k !== p.k) this.stop(c); const m = c.mus || (c.mus = p.k === 1 ? this.radio() : this.cloud(c)), q = quiet(), i = mode === 'car' && !VIEW.third ? this.INSIDE : 1, far = clamp((this.HEAR - d) / 50, 0, 1), L = MUSIC.road(d), v = q ? 0 : p.v * L.k * i * far; this.still(m, q);
+    if (m.k === 2) { if (m.id !== p.id) this.load(m, p.id); const s = clamp(Math.round(this.SCVOL * p.v * i * far * MUSIC.air(d) * Math.min(1, VOL.master * 1.6)), 0, 100); if (s !== m.vol && m.ok) { m.vol = s; this.send(m, 'setVolume', s); }
+      const n = performance.now(); if (m.ok && !q && n - m.heard > 1500 && n - m.tried > 1000) { m.tried = n; this.send(m, 'play'); } return; } // spilleren blir av og til stående på pause, så den bes igjen
+    const M = m.M, t = AC.currentTime, a = Math.atan2(w.z - e[0][2], w.x - e[0][0]) - Math.atan2(e[1][2] - e[0][2], e[1][0] - e[0][0]); m.g.gain.setTargetAtTime(MUSIC.LEVEL * v, t, .08); m.pan.pan.setTargetAtTime(Math.sin(a) * .6 * Math.min(1, d / 4), t, .08); if (Math.abs(d - m.d) > .25) { m.d = d; m.r.set('ut', { avstand: L.a }); }
+    if (M.el && M.el.air) M.el.volume = clamp(v * MUSIC.LIVELEVEL * .5 * VOL.master * VOL.master, 0, 1); if (M.cid !== p.id) { M.cid = p.id; M.stopSource(); clearTimeout(M.wait); M.wait = setTimeout(() => { if (M.on) M.begin(); }, 300); }
+  },
+  /* Radiokanal: den samme avspilleren som bilradioen (MUSIC), men med sin egen strøm og bare utelyden */
+  radio() {
+    const g = AC.createGain(), pan = AC.createStereoPanner(), r = RadioSound.create(AC, g), M = Object.create(MUSIC); g.gain.value = 0; r.place('ut'); r.set('ut', MUSIC.SOUND.ut); g.connect(pan).connect(BUS.world);
+    Object.assign(M, { fx: { inn: r.input }, on: true, cid: null, el: null, src: null, ab: null, url: null, run: 0, wait: 0, state: '', off: 0, ch() { return MUSIC.LIVE.find(l => l.id === this.cid); }, hush: () => quiet() }); return { k: 1, M, g, pan, r, d: -1, q: false };
+  },
+  /* SoundCloud: en egen skjult spiller med den ene sangen */
+  cloud(c) { const f = document.createElement('iframe'); f.allow = 'autoplay; encrypted-media'; f.title = 'SoundCloud'; f.tabIndex = -1; f.style.cssText = 'position:fixed;right:0;bottom:0;width:300px;height:120px;opacity:0;pointer-events:none;z-index:-1;border:0'; document.body.append(f); return { k: 2, f, c, id: '', ok: false, vol: -1, q: false, heard: 0, tried: 0 }; },
+  load(m, id) { m.id = id; m.ok = false; m.vol = -1; m.sk = 0; m.f.src = `${this.HOST}/player/?url=${encodeURIComponent('https://api.soundcloud.com/tracks/' + id)}&auto_play=false&hide_related=true&show_comments=false&single_active=false`; },
+  send(m, method, value) { if (m.f.contentWindow) m.f.contentWindow.postMessage(JSON.stringify({ method, value }), this.HOST); },
+  /* Pause i spillet, eller et annet vindu foran: stille, og tilbake på rett sted etterpå */
+  still(m, q) {
+    if (m.k === 2) { if (q !== m.q) { m.q = q; if (m.ok) this.send(m, q ? 'pause' : 'play'); } return; } const M = m.M, e = M.el; if (q === m.q) return; m.q = q; if (q) { M.off = performance.now(); if (e) e.pause(); } else if (!e || performance.now() - M.off > 5000) { if (M.cid) M.begin(); } else e.play().catch(() => { });
+  },
+  stop(c) { const m = c.mus; if (!m) return; c.mus = null; if (m.k === 2) return m.f.remove(); m.M.on = false; clearTimeout(m.M.wait); m.M.stopSource(); m.g.gain.setTargetAtTime(0, AC.currentTime, .05); setTimeout(() => { m.r.stop(); m.pan.disconnect(); }, 500); },
+  msg(e) {
+    if (e.origin !== this.HOST || typeof e.data !== 'string') return; const own = GPC.fr && e.source === GPC.fr.contentWindow, c = own ? null : [...TOG.cars.values()].find(c => c.mus && c.mus.k === 2 && c.mus.f.contentWindow === e.source); if (!own && !c) return; let d; try { d = JSON.parse(e.data); } catch (x) { return; } const v = d.value;
+    if (own) { if (d.method === 'playProgress' && v && /^\d+$/.test(v.soundId)) this.sc = { id: v.soundId, ms: +v.currentPosition || 0, at: performance.now() }; return; }
+    const m = c.mus; if (d.method === 'ready') { m.ok = true; m.vol = 0; for (const k of ['play', 'playProgress']) this.send(m, 'addEventListener', k); this.send(m, 'setVolume', 0); if (!m.q) { m.tried = performance.now(); this.send(m, 'play'); } }
+    else if (d.method === 'playProgress' && v && c.play && c.play.id === m.id) { m.heard = performance.now(); const to = c.play.ms + TOG.now() - c.play.t, a = performance.now(); if (Math.abs(to - v.currentPosition) > 1500 && a - (m.sk || 0) > 4000) { m.sk = a; this.send(m, 'seekTo', Math.max(0, Math.round(to + 150))); } }
+  }
+};
+{ const h = TOG.hear, s = TOG.sound, u = TOG.hush; TOG.hear = function (c, d) { if (Array.isArray(d) && d[0] === 'r') { c.heard = performance.now(); return TOGMUS.hear(c, d); } return h.call(this, c, d); };
+  TOG.sound = function (c, w) { s.call(this, c, w); TOGMUS.sound(c, w); }; TOG.hush = function (c) { u.call(this, c); TOGMUS.stop(c); }; }
+addEventListener('message', e => TOGMUS.msg(e)); setInterval(() => { TOGMUS.tell(); if (quiet()) for (const c of TOG.cars.values()) if (c.mus) TOGMUS.still(c.mus, true); }, 400);
 </script>
 </body></html>
