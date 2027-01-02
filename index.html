@@ -50,7 +50,7 @@ body{--p:#1d2227f5;--a:#f3c12f;--ta:#12161a;--tt:#f3c12f;--t:#fff;--s:#c3cbce;--
 
 
 (() => {
-  const m = location.hash.match(/^#watch=([a-z0-9]{8,20})$/); if (!m) return; const VER = 1, W = window.WATCH = { code: m[1], link: null, state: null, hear: null, lost: null, box: [] }; document.write('<plaintext id="rest" style="display:none">'); const test = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]peer=(\d+)/.exec(location.search), OPT = test ? { host: '127.0.0.1', port: +test[1], path: '/', secure: false, config: { iceServers: [] } } : {};
+  const m = location.hash.match(/^#watch=([a-z0-9]{8,20})$/); if (!m) return; const VER = 2, W = window.WATCH = { code: m[1], link: null, state: null, hear: null, lost: null, box: [] }; document.write('<plaintext id="rest" style="display:none">'); const test = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]peer=(\d+)/.exec(location.search), OPT = test ? { host: '127.0.0.1', port: +test[1], path: '/', secure: false, config: { iceServers: [] } } : {};
   const say = t => { const e = document.getElementById('loading'); if (e) e.textContent = t; else if (W.lost) W.lost(t); }, own = {}; try { for (const k of ['volume', 'style', 'zoom', 'shake']) { const v = localStorage.getItem('prosjektturbo-' + k); if (v !== null) own['prosjektturbo-' + k] = v; } } catch (e) { }
   let peer = null, tries = 0, started = false, page = null, snap = null, timer = 0, old = false;
   const begin = () => {
@@ -2421,7 +2421,7 @@ var PullSound = (function () {
         for (var q = 0; q < 2; q++) {
           var h = ch[q], lo = q ? low.r : low.l, hi = high === low ? lo : q ? high.r : high.l, x;
           /* the mild cam is darker and softer. The wild one opens up and brings the growl from the intake and the edge from the exhaust */
-          h.a += (lo - h.a) * S.soft; h.b += (h.a - h.b) * S.soft; var mild = h.b * 1.25; x = mild + (hi - mild) * v * Math.min(1, P.vtec * .5 + .5); x = x * go + (q ? off.r : off.l) * shut;
+          h.a += (lo - h.a) * S.soft; h.b += (h.a - h.b) * S.soft; var mild = h.b * S.mild; x = mild + (hi - mild) * v * Math.min(1, P.vtec * .5 + .5); x = x * go + (q ? off.r : off.l) * shut;
           x += h.growl.run(x) * (S.growl[2] + S.growl[3] * v * P.vtec + .8 * e) + h.bark.run(x) * (S.bark[2] + S.bark[3] * v * P.bite) + h.chest.run(x) * S.chest[2] * (S.boost ? .4 + .6 * boost : 1);
           var d = S.drive * (.6 + .4 * pull); x = Math.tanh ? Math.tanh(x * d) / d : x * d / Math.sqrt(1 + x * x * d * d) / d; h.dc += (x - h.dc) * .002; (q ? OR : OL)[n] = (x - h.dc) * on * S.gain;
         }
@@ -2432,8 +2432,8 @@ var PullSound = (function () {
   /* growl, bark: [Hz, sharpness, always, extra with VTEC]. chest: [Hz, sharpness, amount]. step: louder with VTEC. boost: how much of the sound waits for the turbo.
    * limit, in ignitions (287 a second at 8600): run = how long it fires, off = how long it is cut, keep = what is left when cut, bang = how often a cut ends in a bang */
   var STYLES = {
-    sug: { rise: .62, soft: .2, cam: .022, step: .34, flare: .25, off: .34, growl: [520, .8, .15, 1.15], bark: [2100, .8, .1, .85], chest: [140, .9, .35], drive: 1.5, gain: .9, boost: 0, limit: { run: [5, 15], off: [5, 11], keep: .1, bang: .035, skip: .05, vary: .3 } },
-    turbo: { rise: .5, soft: .34, cam: .035, step: .75, flare: .35, off: .3, growl: [380, .8, .25, .8], bark: [1700, .8, .15, .7], chest: [105, .8, 1.1], drive: 1.5, gain: .9, boost: .5, limit: { run: [5, 22], off: [7, 19], keep: .1, bang: .3, skip: .12, vary: .5 } }
+    sug: { mild: 1.25, rise: .62, soft: .2, cam: .022, step: .34, flare: .25, off: .34, growl: [520, .8, .15, 1.15], bark: [2100, .8, .1, .85], chest: [140, .9, .35], drive: 1.5, gain: .9, boost: 0, limit: { run: [5, 15], off: [5, 11], keep: .1, bang: .035, skip: .05, vary: .3 } },
+    turbo: { mild: 1.5, rise: .5, soft: .34, cam: .035, step: .5, flare: .3, off: .3, growl: [380, .8, .25, .8], bark: [1700, .8, .15, .7], chest: [105, .8, 1.1], drive: 1.5, gain: .9, boost: .5, limit: { run: [5, 22], off: [7, 19], keep: .1, bang: .3, skip: .12, vary: .5 } }
   };
 
   var loaded = null;
@@ -2508,7 +2508,7 @@ var B16Sound = (function () {
     var b = { low: bank(V.low), off: bank(V.off) }; b.high = V.high === V.low ? b.low : bank(V.high);
     var p = PullSound.create(ac, b, S), en = me.out.engine = ac.createGain(), bo = me.out.bang = ac.createGain(); en.gain.value = V.gain; p.out.connect(en); me.ready = p.ready;
     /* the exhaust is under the floor and behind: two short, dark bounces, one to each side, make room around the engine and the bangs */
-    var room = ac.createGain(); room.gain.value = .22; p.out.connect(room); [[.0083, -.8], [.0127, .8]].forEach(function (q) { var d = ac.createDelay(.05), f = ac.createBiquadFilter(), s = ac.createStereoPanner(); d.delayTime.value = q[0]; f.type = 'lowpass'; f.frequency.value = 1500; s.pan.value = q[1]; room.connect(d); d.connect(f); f.connect(s); s.connect(en); });
+    var room = ac.createGain(); room.gain.value = .09; p.out.connect(room); [[.0083, -.8], [.0127, .8]].forEach(function (q) { var d = ac.createDelay(.05), f = ac.createBiquadFilter(), s = ac.createStereoPanner(); d.delayTime.value = q[0]; f.type = 'lowpass'; f.frequency.value = 1500; s.pan.value = q[1]; room.connect(d); d.connect(f); f.connect(s); s.connect(en); });
     var far = ac.createGain(); far.gain.value = .3; [[.037, -.7], [.061, .6], [.094, -.3]].forEach(function (q, i) { var d = ac.createDelay(.2), f = ac.createBiquadFilter(), s = ac.createStereoPanner(), g = ac.createGain(); g.gain.value = 1 - .25 * i; d.delayTime.value = q[0]; f.type = 'lowpass'; f.frequency.value = 1000 - 200 * i; s.pan.value = q[1]; far.connect(d); d.connect(f); f.connect(g); g.connect(s); s.connect(bo); });
     if (!shots) shots = B16Clips.bangs.map(function (s) { var x = PullSound.pcm(s), q = new AudioBuffer({ length: x.length, sampleRate: 12000, numberOfChannels: 1 }); q.copyToChannel(x, 0); return q; });
     var last = [];
@@ -2520,7 +2520,7 @@ var B16Sound = (function () {
       var h = ac.createBufferSource(), l = ac.createBiquadFilter(), w = ac.createGain(); h.buffer = o.buffer; h.playbackRate.value = rate * (.3 + .12 * R()); l.type = 'lowpass'; l.frequency.value = 210 + 90 * R(); w.gain.value = v * 1.5 * B.body; h.connect(l); l.connect(w); w.connect(pan); h.start(t); h.onended = function () { pan.disconnect(); }; if (me.log.push([t, size]) > 200) me.log.shift();
     };
     me.release = function (k) { var n = Math.round((B.count[0] + (B.count[1] - B.count[0]) * R()) * Math.min(1, .35 + .65 * k)), t = .015 + .04 * R(), i; if (!n) n = 1; for (i = 0; i < n; i++) { me.bang(k * (.45 + .6 * R()) * Math.pow(.93, i), t); t += R() < .28 ? .028 + .03 * R() : .07 + .16 * R() * R() + .012 * i; } return n; };
-    p.onbang = function (size, why) { if (me.quiet && me.quiet()) return; if (why === 'hit' && me.noHit) return; me.bang(size, 0); if (why === 'hit' && R() < .5) me.bang(size * .6, .07 + .08 * R()); };
+    p.onbang = function (size, why) { if (me.quiet && me.quiet()) return; if (why === 'hit' && me.noHit) return; var now = ac.currentTime; if (why === 'limit') { if (now < (me.next || 0)) return; me.next = now + .14 + .6 * R() * R(); } me.bang(size, 0); if (why === 'hit' && R() < .5) me.bang(size * .6, .07 + .08 * R()); };
     me.set = function (s) { if (s.rpm !== undefined) s.vtec = s.rpm > (me.cam ? 5900 : 6100); me.cam = s.vtec; p.set(s); me.state = p.state; }; me.tune = p.tune;
     me.stop = function () { p.stop(); en.disconnect(); bo.disconnect(); };
     return me;
@@ -21747,7 +21747,7 @@ GEARBOX.onShift = dir => QSND.shift(dir); GEARBOX.onJerk = (v, type) => QSND.jer
  * Under ca. 2000 o/min er det fortsatt den gamle motoren man hører (tomgang, starter og kald motor), og den nye tar over derfra. Plystring, sus og flutter fra turboen er som før (turbosnd.js).
  * Ladetrykket er det samme som i fysikken: car.boost ganger trykket turboen gir ved turtallet. */
 const B16S = {
-  ON: true, PICK: { turbo: 't3', na: 's1' }, VOL: { turbo: .8, na: .75 }, BANG: { turbo: .5, na: .45 }, FROM: [1600, 2500], OLD: { boom: .2, intake: .5 }, TUNE: {},
+  ON: true, PICK: { turbo: 't3', na: 's1' }, VOL: { turbo: .8, na: .58 }, BANG: { turbo: .5, na: .45 }, FROM: [1600, 2500], OLD: { boom: .2, intake: .5 }, TUNE: {},
   q: null, n: null, mix: 0, bar: 0, was: null, slow: 0, late: 0,
   make(id) {
     const c = AC, N = this.n || (this.n = {}); if (!N.room) { const l = c.createDynamicsCompressor(); l.threshold.value = -5; l.ratio.value = 12; l.attack.value = .002; l.release.value = .09; N.in = c.createGain(); N.eng = c.createGain(); N.eng.gain.value = 0; N.bang = c.createGain(); N.bang.gain.value = 0; N.lp = c.createBiquadFilter(); N.lp.type = 'lowpass'; N.lp.frequency.value = 14000; N.pan = c.createStereoPanner(); N.eng.connect(N.in); N.bang.connect(N.in); N.in.connect(N.lp).connect(N.pan).connect(l); N.room = RoomSound.create(c, BUS.car); l.connect(N.room.input); }
@@ -21763,11 +21763,12 @@ const B16S = {
     TSND.n.engine.gain.setTargetAtTime(Math.sqrt(1 - this.mix * this.mix), t, .03); if (TSND.n.g_boom) for (const p in this.OLD) TSND.PART[p] = this.PART[p] * (1 - (1 - this.OLD[p]) * this.mix);
     N.eng.gain.setTargetAtTime(this.mix * this.VOL[k] * WEAR.snd() * far, t, .03); N.bang.gain.setTargetAtTime(this.live() ? this.BANG[k] * far * (D ? .6 : 1) : 0, t, .05); N.lp.frequency.setTargetAtTime(e ? 9000 - 6000 * (1 - far) : 14000, t, .05); N.pan.pan.setTargetAtTime(e ? Math.sin(Math.atan2(-e.z, -e.x) - e.yaw) * .6 : 0, t, .05);
     const B = rooms(), ear = EAR ? EAR[0] : [car.x, 0, car.z]; N.room.set(RoomSound.inside(car.x, car.z, B) * (.35 + .65 * RoomSound.inside(ear[0], ear[2], B)));
-    if (this.q) this.q.set({ rpm: Math.max(700, rpm), load: free ? thr * .55 : thr, boost: this.bar, limit: !!(D ? DYNO.phase === 'hold' : car.cut && thr > .3), on: this.mix > 0 });
+    if (car.cut) this.cutAt = t; this.limit = D ? DYNO.phase === 'hold' : t - this.cutAt < .15 && thr > .3; // turtallet vipper litt på sperra, men mønsteret skal gå ubrutt
+    if (this.q) this.q.set({ rpm: Math.max(700, rpm), load: free ? thr * .55 : thr, boost: this.bar, limit: this.limit, on: this.mix > 0 });
     /* litt smell når gassen slippes brått på høyt turtall, også uten at den har vært på sperra. Med turbo oftere og hardere */
     const gas = thr > .55; if (!gas && this.was && this.mix > .9 && !SOFT.near && !D && performance.now() > this.late) { const hi = smooth(4800, 7800, this.was) * (TSND.id ? .3 + .6 * this.bar0 : .5); if (Math.random() < hi) { this.q.release(.3 + .45 * hi); this.late = performance.now() + 700; } } this.was = gas ? rpm : 0; if (gas) this.bar0 = this.bar;
   },
-  bar0: 0, PART: { boom: TSND.PART.boom, intake: TSND.PART.intake }
+  bar0: 0, cutAt: -9, limit: false, PART: { boom: TSND.PART.boom, intake: TSND.PART.intake }
 };
 { const tick = TSND.tick; TSND.tick = function () { const r = tick.apply(this, arguments); B16S.tick(); return r; };
   /* Smellene på sperra og når gassen slippes: antall, styrke og avstand trekkes på nytt hver gang, og uten turbo er de få og svake. Smellene valgte, ligger under de ekte */
@@ -22235,7 +22236,7 @@ MENUS.physicsTest = () => PHYTEST.menu();
  * Nytt i spillet som skal synes hos tilskueren: lagres det under en nøkkel, sett nøkkelen i KEYS. Endrer det seg mens man spiller, sett det i pick og put med samme navn. Øk VER når gamle og nye ikke forstår hverandre.
  * Nettleserne kobles rett sammen (WebRTC) med PeerJS. Den gratis tjeneren brukes bare til å finne hverandre */
 const VISIT = {
-  VER: 1, ADR: 'https://krille940.github.io/ProsjektTurbo/', MAX: 3, KEY: 'pt-watch', code: '', on: false, peer: null, links: new Map(), last: {}, mlast: '', id: 0, turn: 0, err: '', see: false, folkAt: new Map(), got: {}, to: null, cur: {}, hold: '', away: '',
+  VER: 2, ADR: 'https://krille940.github.io/ProsjektTurbo/', MAX: 3, KEY: 'pt-watch', code: '', on: false, peer: null, links: new Map(), last: {}, mlast: '', id: 0, turn: 0, err: '', see: false, bulk: '', folkAt: new Map(), got: {}, to: null, cur: {}, hold: '', away: '',
   KEYS: ['engines', 'engine', 'parts', 'battery', 'garage', 'timber', 'car', 'car-bolts', 'damage', 'things', 'moved', 'tractorparts', 'house', 'trash', 'rims', 'brakes', 'tyres', 'time', 'wear', 'loot', 'storage', 'drive', 'damage-2', 'wear-2', 'tractor', 'gold', 'movers', 'orders', 'partpost', 'turbo'].map(k => 'prosjektturbo-' + k),
   get link() { return this.ADR + '#watch=' + this.code; }, r: (v, n = 1000) => Math.round((+v || 0) * n) / n,
   make() { return [...crypto.getRandomValues(new Uint8Array(12))].map(v => 'abcdefghjkmnpqrstuvwxyz23456789'[v % 31]).join(''); },
@@ -22280,15 +22281,15 @@ const VISIT = {
   pick() {
     const r = this.r, J = EJCAR, j = CJOB.j, c = CC.c, S = J.S, H = HOIST, D = DRIVE, run = f => { try { return f(); } catch (e) { return null; } }; if (TRACK.on) return { ...this.last, sted: 'ring' }; const cf = C => JSON.parse(JSON.stringify({ fit: C.fit, b: C.b, un: C.un, way: C.way, open: C.open })), deep = v => JSON.parse(JSON.stringify(v));
     return { sted: 'home', tid: [Math.floor(CLOCK.h * 12), CLOCK.day], hus: localStorage.getItem('prosjektturbo-house'), garasje: localStorage.getItem('prosjektturbo-garage'),
-      motorer: deep({ active: ESTORE.active, bench: ESTORE.bench, list: ESTORE.list, n: ESTORE.n }), stativ: rawEng(), jobb: j ? { st: j.st, k: j.f.k, codes: deep(j.codes), pay: j.pay, ran: j.ran || 0 } : null, kunde: c ? { on: !!c.on, dir: c.dir, eyes: [r(c.eyes.f, 20), r(c.eyes.r, 20)] } : null, kdeler: c && S ? cf(S.cf) : null, kbukk: c && J.D ? deep(J.D.st) : null, gang: [CC.E.on ? 1 : 0, r(CC.E.thr, 10)],
-      henger: CT.s ? [CT.s.hitched ? 1 : 0, CT.hook, CT.hand] : null, kjetting: deep(CT.lash), kran: [H.no, H.car, H.turn ? r(H.turn, 50) : 0], mann: !!CJOB.man, egen: { stand: PCAR.stand, free: PCAR.free, X: D.X && D.X.car ? [r(D.X.car.x), r(D.X.car.z), r(D.X.car.yaw)] : null, ...cf(CF), st: deep(D.st), B: PCAR.stand && D.B ? deep(D.B) : null }, panser: run(() => ['doorL', 'doorR', 'bonnet'].map(k => PCAR.PAN[k].o ? 1 : 0)),
+      motorer: deep({ active: ESTORE.active, bench: ESTORE.bench, list: ESTORE.list, n: ESTORE.n }), stativ: rawEng(), jobb: j ? { st: j.st, k: j.f.k, codes: deep(j.codes), pay: j.pay, ran: j.ran || 0, dents: deep(j.dents || []) } : null, kunde: c ? { on: !!c.on, dir: c.dir, eyes: [r(c.eyes.f, 20), r(c.eyes.r, 20)] } : null, kdeler: c && S ? cf(S.cf) : null, kbukk: c && J.D ? deep(J.D.st) : null, gang: [CC.E.on ? 1 : 0, r(CC.E.thr, 10)],
+      henger: CT.s ? [CT.s.hitched ? 1 : 0, CT.hook, CT.hand] : null, kjetting: CT.lash.map(q => q && { n: q.n, k: r(q.k, 50), p: [r(q.p[0]), r(q.p[1])] }), kran: [H.no, H.car, H.turn ? r(H.turn, 50) : 0], mann: !!CJOB.man, egen: { stand: PCAR.stand, free: PCAR.free, X: D.X && D.X.car ? [r(D.X.car.x), r(D.X.car.z), r(D.X.car.yaw)] : null, ...cf(CF), st: deep(D.st), B: PCAR.stand && D.B ? deep(D.B) : null }, panser: run(() => ['doorL', 'doorR', 'bonnet'].map(k => PCAR.PAN[k].o ? 1 : 0)),
       gul: RWD.S ? [RWD.on, r(RWD.S.car.x), r(RWD.S.car.z), r(RWD.S.car.yaw)] : null, loft: FORKS.D ? [...FORKS.D].map(n => r(n)) : null, port: [GATE.want, typeof GATE2 === 'undefined' ? 1 : GATE2.want], dorer: HUS.doors.map(d => r(d.want, 100)), lys: HUS.sw.map(s => s.on ? 1 : 0), billys: [EL.car.s, EL.car.hi ? 1 : 0, EL.car.h ? 1 : 0, EL.tractor.l ? 1 : 0, eng.on && !PCAR.sit ? 1 : 0, TR.on ? 1 : 0],
       lose: THINGS.filter(t => t.part).map(t => [t.ej ? 1 : 0, ...t.part, t.sub || {}, this.spot(t)]), ting: Object.fromEntries(THINGS.filter(t => !t.part).map(t => [this.tid(t), this.spot(t)])), hold: HELD ? this.tid(THINGS.find(t => t.id === HELD.id) || HELD) : '' };
   },
   /* ---------- Stedet til alt som flytter seg. [x, z, retning, resten]. Retningen står alltid på plass 2 ---------- */
   moves() {
     if (TRACK.on) return {}; const r = this.r, T = VEH.tractor, B = VEH.bike, q = (o, ...x) => [r(o.x), r(o.z), r(o.yaw), ...x.map(v => r(v))], c = CC.c, m = CJOB.man, w = PCAR.sit ? PCAR.old.car : car, v = mode === 'walk' ? P : mode === 'car' ? car : VEH[mode] || P;
-    return { jeg: [...q(v), P.pitch, DUCK.low, ['walk', 'car', 'tractor', 'bike'].indexOf(mode)].map(n => r(n)), bil: q(w, w.steer), traktor: q(T, T.st, LOADER.h, REAR.h, REAR.top, HOOK.k, TDOOR.k[-1], TDOOR.k[1]), ...(FOREST.s ? { tommer: q(FOREST.s) } : {}), sykkel: q(B, B.st), ...(CT.s ? { henger: q(CT.s, CT.s.tilt) } : {}), ...(c ? { kunde: q(c, c.u, c.w, c.dy, c.hF, c.hR, c.st, c.spin) } : {}), ...(EJCAR.D ? { kjekk: [EJCAR.D.h.f, 0, 0, EJCAR.D.h.r].map(n => r(n)) } : {}), jekk: [DRIVE.h.f, 0, 0, DRIVE.h.r].map(n => r(n)), kran: q(HOIST, HOIST.h), ...(m ? { mann: q(m, m.k, m.w, m.f) } : {}) };
+    return { jeg: [...q(v), P.pitch, DUCK.low, ['walk', 'car', 'tractor', 'bike'].indexOf(mode)].map(n => r(n)), bil: q(w, w.steer), traktor: q(T, T.st, LOADER.h, REAR.h, REAR.top, HOOK.k, TDOOR.k[-1], TDOOR.k[1]), ...(FOREST.s ? { tommer: q(FOREST.s) } : {}), sykkel: q(B, B.st), ...(CT.s ? { henger: q(CT.s, CT.s.tilt, CT.s.r || 0, CT.s.h || 0, CT.len || 0, CT.leg || 0, CT.drum || 0) } : {}), ...(c ? { kunde: q(c, c.u, c.w, c.dy, c.hF, c.hR, c.st, c.spin) } : {}), ...(c && c.fly ? { fall: [c.fly.m[12], c.fly.m[14], 0, ...c.fly.m].map(n => r(n)) } : {}), ...(EJCAR.D ? { kjekk: [EJCAR.D.h.f, 0, 0, EJCAR.D.h.r].map(n => r(n)) } : {}), jekk: [DRIVE.h.f, 0, 0, DRIVE.h.r].map(n => r(n)), kran: q(HOIST, HOIST.h), ...(m ? { mann: q(m, m.k, m.w, m.f) } : {}) };
   },
   /* ---------- Tilskueren ---------- */
   put(o) {
@@ -22297,6 +22298,7 @@ const VISIT = {
     go('motorer', v => { ESTORE.active = v.active; ESTORE.bench = v.bench; ESTORE.list = v.list; ESTORE.n = v.n; ESTORE.look = 0; }); go('stativ', v => setEng(v));
     go('kunde', v => { if (!v) { if (CC.c) CC.gone(); return; } if (!CC.c) { const t = this.to && this.to.kunde || [0, 0, 0]; CC.place(t[0], t[1], t[2]); delete this.cur.kunde; if (g.kdeler) cf(J.S.cf, g.kdeler); if (g.kbukk) J.D.st = { ...g.kbukk }; } Object.assign(CC.c, { on: v.on, dir: v.dir, eyes: { f: v.eyes[0], r: v.eyes[1] } }); });
     go('jobb', v => { CJOB.j = v ? { ...v, f: FAULTS.find(f => f.k === v.k) || FAULTS[0], b: null } : null; }); if (CJOB.j) CJOB.j.b = ESTORE.list.find(b => b.job) || null;
+    { const b = CC.c && J.S ? JSON.stringify(g.jobb && g.jobb.dents || []) : ''; if (b !== this.bulk) { this.bulk = b; if (b) HARM.set(JSON.parse(b)); else HARM.clear(); } } // bulkene, etter at bilen er plassert
     go('kdeler', v => { if (v && J.S && CC.c) cf(J.S.cf, v); }); go('kbukk', v => { if (v && J.D && CC.c) { J.D.st = { ...v }; J.D.place(); } }); go('gang', ([on, thr]) => { const E = CC.E; if (on && !E.on) { E.run = 0; E.rpm = 900; } E.on = !!on; E.thr = thr; });
     go('henger', v => { if (!v || !CT.s) return; CT.s.hitched = !!v[0]; CT.hook = v[1]; CT.hand = v[2]; }); go('kjetting', v => { CT.lash = v; }); go('kran', ([no, c, t]) => { HOIST.no = no; HOIST.car = c; HOIST.turn = t; }); go('mann', v => { CJOB.man = v ? { x: 0, z: 0, yaw: 0, k: 1, w: 0, f: 0, stuck: 0 } : null; delete this.cur.mann; });
     go('egen', v => { if (v.stand !== PCAR.stand) { if (v.stand) DRIVE.up(v.B || undefined); else DRIVE.down(); } if (v.free !== PCAR.free) { if (v.X) [car.x, car.z, car.yaw] = v.X; /* bilen som settes fra seg, må stå riktig før den byttes */ DRIVE.swap(); delete this.cur.bil; } cf(CF, v); DRIVE.st = { ...v.st }; if (v.B && PCAR.stand) { DRIVE.B = { ...v.B }; DRIVE.place(); } }); go('panser', v => ['doorL', 'doorR', 'bonnet'].forEach((k, i) => { PCAR.PAN[k].o = v[i]; }));
@@ -22310,6 +22312,8 @@ const VISIT = {
     const id = q => `${q[0] ? 'ejp' : 'cp'}_${q[1]}_${q[2]}`, want = new Map(L.map(q => [id(q), q])); for (let i = THINGS.length - 1; i >= 0; i--) if (THINGS[i].part && !want.has(THINGS[i].id)) THINGS.splice(i, 1);
     for (const [k, [ej, a, b, sub, p]] of want) { const at = this.at(p), t = THINGS.find(q => q.id === k); if (t && JSON.stringify(t.sub || {}) === JSON.stringify(sub)) { t.p = at; t.trunk = null; } else if (ej) { if (EJCAR.S) EJCAR.run(() => cfLoose(a, b, at, sub)); } else cfLoose(a, b, at, sub); }
   },
+  /* Gjør matrisen rett igjen etter at tallene er glidd hver for seg */
+  stiff(m) { const x = V.norm(m.slice(0, 3)), z = V.norm(V.cross(x, m.slice(4, 7))), y = V.cross(z, x); return [...x, 0, ...y, 0, ...z, 0, m[12], m[13], m[14], 1]; },
   /* Flytter alt jevnt mot det siste stedet */
   glide(dt) {
     if (!this.to) return; const e = 1 - Math.exp(-dt * 11), C = this.cur, turn = a => Math.atan2(Math.sin(a), Math.cos(a)); for (const k in C) if (!this.to[k]) delete C[k];
@@ -22317,14 +22321,14 @@ const VISIT = {
     const xy = (o, q) => { [o.x, o.z, o.yaw] = q; };
     const gul = this.got.gul; if (gul && RWD.S && RWD.on !== gul[0] && !PCAR.free) { xy(car, gul.slice(1)); RWD.swap(); delete C.bil; } FORKS.D = this.got.loft || null; // hvilken bil som er i bruk, og om den henger i gaflene
     if (C.bil) { const o = PCAR.sit ? PCAR.old.car : car; xy(o, C.bil); o.steer = C.bil[3]; o.vx = o.vy = o.r = 0; for (let i = 0; i < 4; i++) o.spin[i] += (C.bil.f || 0) / WHEELR; } if (C.traktor) { const T = VEH.tractor; xy(T, C.traktor); T.st = C.traktor[3]; T.v = 0; [LOADER.h, REAR.h, REAR.top, HOOK.k, TDOOR.k[-1], TDOOR.k[1]] = C.traktor.slice(4, 10); if (C.tommer && FOREST.s) { xy(FOREST.s, C.tommer); FOREST.s.hitched = false; } T.spin += C.traktor.f || 0; TR.rear += C.traktor.f || 0; } if (C.sykkel) { xy(VEH.bike, C.sykkel); VEH.bike.st = C.sykkel[3]; VEH.bike.v = 0; VEH.bike.spin += C.sykkel.f || 0; }
-    if (C.henger && CT.s) { xy(CT.s, C.henger); CT.s.tilt = C.henger[3]; } if (C.kunde && CC.c) { const c = CC.c, q = C.kunde; xy(c, q); c.v = 0; [c.u, c.w, c.dy, c.hF, c.hR, c.st, c.spin] = q.slice(3, 10); } if (C.kran) { xy(HOIST, C.kran); HOIST.h = C.kran[3]; HOIST.hv = HOIST.vf = HOIST.vs = HOIST.vr = 0; } if (C.mann && CJOB.man) { xy(CJOB.man, C.mann); [CJOB.man.k, CJOB.man.w, CJOB.man.f] = C.mann.slice(3, 6); if (CJOB.man.k > .995) CJOB.man.k = 1; }
+    if (C.henger && CT.s) { xy(CT.s, C.henger); [CT.s.tilt, CT.s.r, CT.s.h, CT.len, CT.leg, CT.drum] = C.henger.slice(3, 9); CT.s.spin += C.henger.f || 0; } if (C.kunde && CC.c) { const c = CC.c, q = C.kunde; xy(c, q); c.v = 0; [c.u, c.w, c.dy, c.hF, c.hR, c.st, c.spin] = q.slice(3, 10); } if (CC.c) CC.c.fly = C.fall ? { m: this.stiff(C.fall.slice(3)) } : null; /* bilen faller av hengeren */ if (C.kran) { xy(HOIST, C.kran); HOIST.h = C.kran[3]; HOIST.hv = HOIST.vf = HOIST.vs = HOIST.vr = 0; } if (C.mann && CJOB.man) { xy(CJOB.man, C.mann); [CJOB.man.k, CJOB.man.w, CJOB.man.f] = C.mann.slice(3, 6); if (CJOB.man.k > .995) CJOB.man.k = 1; }
     const lift = (D, q) => { if (!q || !D || Math.abs(D.h.f - q[0]) + Math.abs(D.h.r - q[3]) < 1e-4) return; D.h = { f: q[0], r: q[3] }; if (D.B) D.place(); }; if (CC.c) lift(EJCAR.D, C.kjekk); if (PCAR.stand) lift(DRIVE, C.jekk);
     if (this.hold && C.jeg) { const t = THINGS.find(q => this.tid(q) === this.hold), j = C.jeg, m = t && t.mesh(), h = m ? (m.hi[1] - m.lo[1]) * (t.s || 1) / 2 : 0; if (t) { t.trunk = null; t.p = { x: j[0] + Math.cos(j[2]) * .55, y: groundY(j[0], j[1]) + 1.12 - h - j[4], z: j[1] + Math.sin(j[2]) * .55, yaw: j[2] + Math.PI / 2 }; } }
   },
   /* Kundens bil hos tilskueren: bare plassen, lyden og røyken. Regner aldri ut noe selv */
   cust(dt) {
     const c = CC.c, E = CC.E; if (E.on && AC && !E.snd) { E.out = AC.createGain(); E.out.gain.value = 0; E.out.connect(BUS.car); E.snd = EngineSound.create(AC, EngineSound.profiles.ek9_b16b, E.out); E.snd.set({ rpm: 0, throttle: 0, scene: 'open' }); } E.crank = 0; E.run = Math.min(E.run, CC.LIVE - 1.2); CC.engine(dt); if (!c) return;
-    if (c.on) { if (!CC.held) { CC.held = true; EJCAR.hold(() => CC.mat()); } } else { if (CC.held) { CC.held = false; EJCAR.hold(null); } if (!CC.jacked()) EJCAR.move(c.x, c.z, c.yaw); } EJCAR.roll = c.spin / EJ1.R; EJCAR.steer = c.st;
+    if (c.on || c.fly) { if (!CC.held) { CC.held = true; EJCAR.hold(() => CC.mat()); } } else { if (CC.held) { CC.held = false; EJCAR.hold(null); } if (!CC.jacked()) EJCAR.move(c.x, c.z, c.yaw); } EJCAR.roll = c.spin / EJ1.R; EJCAR.steer = c.st;
   },
   /* ---------- Teksten øverst, når man ikke ser vennen ---------- */
   note(t) { this.away = t; let e = $('visit'); if (!e) { e = document.createElement('div'); e.id = 'visit'; e.style.cssText = 'position:fixed;left:50%;top:5vh;transform:translateX(-50%);z-index:97;pointer-events:none;background:#14191ce8;color:#fff;font-size:18px;padding:10px 18px;border-radius:8px;text-align:center'; document.body.append(e); } e.textContent = t; e.hidden = !t; },
@@ -22713,7 +22717,7 @@ const GEARPICK = { KEY: 'prosjektturbo-ring-gearbox',
 Pics.spec.gearbox_manual = () => ({ draw: x => { x.strokeStyle = '#c9d0d3'; x.lineWidth = 16; x.lineCap = 'round'; x.beginPath(); for (const X of [250, 360, 470]) { x.moveTo(X, 110); x.lineTo(X, X > 400 ? 200 : 290); } x.moveTo(250, 200); x.lineTo(470, 200); x.stroke(); x.fillStyle = '#fff'; x.font = '700 46px Bahnschrift, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; [[1, 250, 66], [2, 250, 336], [3, 360, 66], [4, 360, 336], [5, 470, 66]].forEach(q => x.fillText(...q)); } });
 Pics.spec.gearbox_sequential = () => ({ draw: x => { x.strokeStyle = '#c9d0d3'; x.lineWidth = 16; x.lineCap = 'round'; x.beginPath(); x.moveTo(360, 110); x.lineTo(360, 290); x.stroke(); x.fillStyle = '#d8433a'; x.beginPath(); x.arc(360, 200, 46, 0, 7); x.fill(); x.fillStyle = '#fff'; for (const s of [-1, 1]) { x.beginPath(); x.moveTo(360, 200 + s * 138); x.lineTo(328, 200 + s * 100); x.lineTo(392, 200 + s * 100); x.fill(); } x.font = '700 60px Bahnschrift, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('+', 450, 290); x.fillText('\u2212', 450, 110); } });
 { const m = MENUS.ringTuning; MENUS.ringTuning = () => { const d = m(); d.tabs.splice(1, 0, ['Gearbox', GEARPICK.cards()]); return d; }; }
-MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 2 Jan, 04:35', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
+MENUS.start = () => ({ race: 1, title: 'ProsjektTurbo', sub: 'Test version, updated 2 Jan, 04:43', tabs: [['Nürburgring', [raceCard, ringCard, ...common()]]] });
 MENUS.pause = () => ({ race: 1, title: 'Paused', esc: 'Continue', tabs: [['Nürburgring', [raceCard, toStart, ...common()]]] });
 /* Options og Controls viser bare det som gjelder banen. Driving help ligger i Physics test */
 { const o = MENUS.options, c = MENUS.controls;
@@ -22745,7 +22749,7 @@ document.addEventListener('securitypolicyviolation', e => { if (!/^media-src|^de
 
 /* Ny versjon: siden laster aldri seg selv på nytt. Hvert minutt leser den version.txt, og er den nyere, kommer en liten grønn beskjed øverst til venstre og ett svakt pling.
  * Beskjeden tar ikke fokus og kan ikke klikkes på. Den blir borte etter 20 sekunder, men vises igjen når menyen er åpen */
-const NEWS = { mine: '1798860945813', seen: '', until: 0, el: null,
+const NEWS = { mine: '1798861400409', seen: '', until: 0, el: null,
   async look() { try { const r = await fetch('version.txt?' + Date.now(), { cache: 'no-store' }), v = r.ok ? (await r.text()).trim() : ''; if (this.busy || !/^\d{13}$/.test(v) || +v <= +this.mine || v === this.seen) return;
     /* Beskjeden kommer først når hele den nye siden er hentet hit. Da ligger den klar i nettleseren, så F5 gir den med en gang. Er den ikke ute ennå, prøver den igjen om et minutt */
     this.busy = true; const q = await fetch(location.pathname, { cache: 'reload', priority: 'low' }), h = q.ok ? await q.text() : ''; if (h.includes("mine: '" + v + "'")) { this.seen = v; this.show((h.match(/Test version, updated [^',]*, (\d\d:\d\d)/) || [])[1]); } } catch (e) { } finally { this.busy = false; } },
